@@ -27,7 +27,6 @@ const DEFAULT_COLUMNS: BoardColumnKey[] = [
   "dueDate",
   "lastUpdated",
   "files",
-  "priority",
 ];
 
 const AVATAR_PALETTE = ["#0073ea", "#00c875", "#fdab3d", "#9d50dd", "#df2f4a"];
@@ -171,7 +170,7 @@ export async function fetchSupabaseWorkspaceState(): Promise<WorkspaceState> {
       id: String(a.id),
       taskId: String(a.task_id),
       fileName: String(a.file_name),
-      filePath: String(a.file_path),
+      filePath: `/api/uploads?path=${encodeURIComponent(String(a.file_path))}`,
       mimeType: String(a.mime_type ?? "application/octet-stream"),
       sizeBytes: Number(a.size_bytes ?? 0),
       uploadedBy: String(a.uploaded_by ?? ""),

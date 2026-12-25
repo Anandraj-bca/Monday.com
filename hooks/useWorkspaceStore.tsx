@@ -372,18 +372,51 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       dueDate?: string | null;
     }) => {
       if (supabaseMode) {
-        await fetch("/api/tasks", {
+        const res = await fetch("/api/tasks", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(input),
         });
+        const data = (await res.json().catch(() => ({}))) as {
+          task?: { id: string };
+          error?: string;
+        };
+        if (!res.ok) {
+          toast({
+            title: "Could not add task",
+            description: data.error,
+            variant: "error",
+          });
+          return;
+        }
+        const supabase = createSupabaseBrowserClient();
+        if (data.task?.id) {
+          await supabase.from("task_activity").insert({
+            board_id: input.boardId,
+            task_id: data.task.id,
+            actor_id: state?.currentUserId || null,
+            action: "task_created",
+            summary: `Created task "${input.title}"`,
+          });
+          if (input.ownerId && input.ownerId !== state?.currentUserId) {
+            await supabase.from("notifications").insert({
+              recipient_id: input.ownerId,
+              actor_id: state?.currentUserId || null,
+              task_id: data.task.id,
+              board_id: input.boardId,
+              kind: "assigned",
+              title: `Assigned to "${input.title}"`,
+              body: "You were assigned to a new task.",
+            });
+          }
+        }
         await refreshState();
       } else {
         await mutateLocal({ type: "create_task", payload: input });
       }
       toast({ title: `Task "${input.title}" added`, variant: "success" });
     },
-    [supabaseMode, mutateLocal, refreshState, toast],
+    [supabaseMode, state?.currentUserId, mutateLocal, refreshState, toast],
   );
 
   const updateTask = useCallback(
@@ -402,7 +435,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       if (supabaseMode) {
         const supabase = createSupabaseBrowserClient();
         const task = state?.tasks.find((t) => t.id === input.id);
-        const updates: Record<string, unknown> = {};
+        const updates: Record<string, unknown> = {
+          updated_by: state?.currentUserId || null,
+        };
         if (input.groupId !== undefined) updates.group_id = input.groupId;
         if (input.title !== undefined) updates.title = input.title;
         if (input.description !== undefined) updates.description = input.description;
@@ -412,7 +447,41 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         if (input.priority !== undefined) updates.priority = input.priority;
         if (input.dueDate !== undefined) updates.due_date = input.dueDate;
         if (input.position !== undefined) updates.position = input.position;
-        await supabase.from("tasks").update(updates).eq("id", input.id);
+
+        // Execute enabled board automations on status change
+        if (task && input.status && input.status !== task.status) {
+          const matchingAutos = (state?.automations ?? []).filter(
+            (au) =>
+              au.boardId === task.boardId &&
+              au.isEnabled &&
+              au.triggerType === "status_changed" &&
+              au.triggerStatus === input.status,
+          );
+          for (const auto of matchingAutos) {
+            if (auto.actionType === "move_to_group" && auto.targetGroupTitle) {
+              const targetGroup = (state?.groups ?? []).find(
+                (g) =>
+                  g.boardId === task.boardId &&
+                  g.title.toLowerCase() === auto.targetGroupTitle!.toLowerCase(),
+              );
+              if (targetGroup) updates.group_id = targetGroup.id;
+            }
+          }
+        }
+
+        const { error: updateErr } = await supabase
+          .from("tasks")
+          .update(updates)
+          .eq("id", input.id);
+        if (updateErr) {
+          toast({
+            title: "Task update blocked",
+            description: updateErr.message,
+            variant: "error",
+          });
+          return;
+        }
+
         if (task && input.status && input.status !== task.status) {
           await supabase.from("task_activity").insert({
             board_id: task.boardId,
@@ -424,13 +493,47 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             new_value: input.status,
             summary: `Updated status of "${task.title}" to ${STATUS_MAP[input.status].label}`,
           });
+          const recipient = input.ownerId !== undefined ? input.ownerId : task.ownerId;
+          if (recipient) {
+            await supabase.from("notifications").insert({
+              recipient_id: recipient,
+              actor_id: state?.currentUserId || null,
+              task_id: task.id,
+              board_id: task.boardId,
+              kind: "updated",
+              title: `Status updated on "${task.title}"`,
+              body: `Status changed to ${STATUS_MAP[input.status].label}.`,
+            });
+          }
         }
+
+        if (task && input.ownerId && input.ownerId !== task.ownerId && input.ownerId !== state?.currentUserId) {
+          await supabase.from("notifications").insert({
+            recipient_id: input.ownerId,
+            actor_id: state?.currentUserId || null,
+            task_id: task.id,
+            board_id: task.boardId,
+            kind: "assigned",
+            title: `Assigned to "${task.title}"`,
+            body: "You were assigned as task owner.",
+          });
+        }
+
         await refreshState();
         return;
       }
       await mutateLocal({ type: "update_task", payload: input });
     },
-    [supabaseMode, state?.tasks, state?.currentUserId, mutateLocal, refreshState],
+    [
+      supabaseMode,
+      state?.tasks,
+      state?.automations,
+      state?.groups,
+      state?.currentUserId,
+      mutateLocal,
+      refreshState,
+      toast,
+    ],
   );
 
   const deleteTask = useCallback(
@@ -450,18 +553,43 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     async (taskId: string, body: string) => {
       if (supabaseMode) {
         const supabase = createSupabaseBrowserClient();
-        await supabase.from("task_comments").insert({
+        const task = state?.tasks.find((t) => t.id === taskId);
+        const { error: commentErr } = await supabase.from("task_comments").insert({
           task_id: taskId,
           author_id: state?.currentUserId || null,
           body,
         });
+        if (commentErr) {
+          toast({ title: "Comment failed", description: commentErr.message, variant: "error" });
+          return;
+        }
+        if (task) {
+          await supabase.from("task_activity").insert({
+            board_id: task.boardId,
+            task_id: task.id,
+            actor_id: state?.currentUserId || null,
+            action: "comment_added",
+            summary: `Commented on "${task.title}"`,
+          });
+          if (task.ownerId && task.ownerId !== state?.currentUserId) {
+            await supabase.from("notifications").insert({
+              recipient_id: task.ownerId,
+              actor_id: state?.currentUserId || null,
+              task_id: task.id,
+              board_id: task.boardId,
+              kind: "comment",
+              title: `New comment on "${task.title}"`,
+              body: body.slice(0, 100),
+            });
+          }
+        }
         await refreshState();
       } else {
         await mutateLocal({ type: "create_comment", payload: { taskId, body } });
       }
       toast({ title: "Comment posted", variant: "success" });
     },
-    [supabaseMode, state?.currentUserId, mutateLocal, refreshState, toast],
+    [supabaseMode, state?.tasks, state?.currentUserId, mutateLocal, refreshState, toast],
   );
 
   const uploadAttachment = useCallback(

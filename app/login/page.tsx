@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Lock, Mail } from "lucide-react";
+import { AlertCircle, ArrowRight, Lock, Mail, ShieldCheck } from "lucide-react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -13,13 +13,27 @@ import { Input } from "@/components/ui/input";
 export default function LoginPage() {
   const router = useRouter();
   const supabaseReady = isSupabaseConfigured();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "bootstrap">("signin");
+  const [needsInitialAdmin, setNeedsInitialAdmin] = useState(false);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!supabaseReady) return;
+    fetch("/api/auth/bootstrap")
+      .then((res) => res.json())
+      .then((data: { needsInitialAdmin?: boolean }) => {
+        if (data.needsInitialAdmin) {
+          setNeedsInitialAdmin(true);
+          setMode("bootstrap");
+        }
+      })
+      .catch(() => undefined);
+  }, [supabaseReady]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,7 +47,26 @@ export default function LoginPage() {
     setMessage(null);
     try {
       const supabase = createSupabaseBrowserClient();
-      if (mode === "signin") {
+      if (mode === "bootstrap") {
+        const res = await fetch("/api/auth/bootstrap", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fullName: fullName.trim(),
+            email: email.trim(),
+            password,
+          }),
+        });
+        const data = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok) throw new Error(data.error ?? "Admin setup failed");
+        const signInRes = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (signInRes.error) throw signInRes.error;
+        router.push("/workspace");
+        router.refresh();
+      } else if (mode === "signin") {
         const res = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
@@ -50,6 +83,11 @@ export default function LoginPage() {
           },
         });
         if (res.error) throw res.error;
+        if (res.data.session) {
+          router.push("/workspace");
+          router.refresh();
+          return;
+        }
         setMessage(
           "Account created. Check your inbox if email confirmation is enabled, or sign in directly.",
         );
@@ -105,7 +143,18 @@ export default function LoginPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3.5">
-            {mode === "signup" && (
+            {mode === "bootstrap" && (
+              <div className="rounded-lg border border-[#0073ea]/30 bg-[#eef5ff] p-3 text-xs text-[#0060b9] flex items-start gap-2">
+                <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5" />
+                <div>
+                  <strong>First-Time Setup:</strong> Create your primary Vimi
+                  Magic <strong>Admin</strong> account to initialize workspace
+                  access.
+                </div>
+              </div>
+            )}
+
+            {(mode === "signup" || mode === "bootstrap") && (
               <div>
                 <label className="block text-xs font-medium text-[#323338] mb-1">
                   Full Name
@@ -114,7 +163,7 @@ export default function LoginPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Your full name"
+                  placeholder="e.g. Anand Baskaran"
                 />
               </div>
             )}
@@ -173,19 +222,33 @@ export default function LoginPage() {
             >
               {loading
                 ? "Please wait..."
-                : mode === "signin"
-                  ? "Sign In to Vimi Workspace"
-                  : "Create Team Account"}
+                : mode === "bootstrap"
+                  ? "Create Admin & Enter Workspace"
+                  : mode === "signin"
+                    ? "Sign In to Vimi Workspace"
+                    : "Create Team Account"}
             </Button>
 
             <div className="text-center text-xs text-[#676879] pt-1">
-              {mode === "signin" ? (
+              {mode === "bootstrap" ? (
                 <button
                   type="button"
-                  onClick={() => setMode("signup")}
+                  onClick={() => setMode("signin")}
                   className="text-[#0073ea] hover:underline cursor-pointer"
                 >
-                  Invited employee? Create your account
+                  Already have an account? Sign in
+                </button>
+              ) : mode === "signin" ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMode(needsInitialAdmin ? "bootstrap" : "signup")
+                  }
+                  className="text-[#0073ea] hover:underline cursor-pointer"
+                >
+                  {needsInitialAdmin
+                    ? "First time? Create Workspace Admin"
+                    : "Invited employee? Create your account"}
                 </button>
               ) : (
                 <button
