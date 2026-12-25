@@ -163,6 +163,8 @@ export const inviteMemberSchema = z.object({
 
 export const updateMemberSchema = z.object({
   id: z.string().min(1),
+  fullName: z.string().trim().min(2, "Name must be at least 2 characters").max(80).optional(),
+  email: strictEmailSchema.optional(),
   role: invitableRoleSchema.optional(),
   department: z.string().trim().min(1).max(60).optional(),
   designation: z.string().trim().min(1).max(60).optional(),

@@ -130,6 +130,8 @@ interface WorkspaceContextValue {
   }>;
   updateMember: (input: {
     id: string;
+    fullName?: string;
+    email?: string;
     role?: UserRole;
     accountStatus?: AccountStatus;
     department?: string;
@@ -797,6 +799,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const updateMember = useCallback(
     async (input: {
       id: string;
+      fullName?: string;
+      email?: string;
       role?: UserRole;
       accountStatus?: AccountStatus;
       department?: string;
@@ -816,6 +820,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: input.id,
+          fullName: input.fullName,
+          email: input.email,
           role: input.role,
           accountStatus,
           department: input.department,

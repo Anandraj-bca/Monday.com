@@ -8,6 +8,7 @@ import {
   Crown,
   Eye,
   Mail,
+  Pencil,
   RefreshCw,
   Shield,
   ShieldAlert,
@@ -18,10 +19,16 @@ import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
 import { useToast } from "@/hooks/useToast";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { InviteMemberModal } from "@/components/team/InviteMemberModal";
 import { formatShortDate } from "@/lib/utils/dates";
-import type { AccountStatus, TeamInvitation, UserRole } from "@/types/domain";
+import type {
+  AccountStatus,
+  EmployeeProfile,
+  TeamInvitation,
+  UserRole,
+} from "@/types/domain";
 
 const ACCOUNT_STATUS_BADGE: Record<AccountStatus, string> = {
   active: "bg-[#00c875]/15 text-[#037f4c]",
@@ -42,7 +49,25 @@ export function EmployeeDirectoryView() {
   const { toast } = useToast();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [detailsInvite, setDetailsInvite] = useState<TeamInvitation | null>(null);
+  const [editingMember, setEditingMember] = useState<EmployeeProfile | null>(null);
+  const [editFullName, setEditFullName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editDepartment, setEditDepartment] = useState("");
+  const [editDesignation, setEditDesignation] = useState("");
+  const [editRole, setEditRole] = useState<"admin" | "employee">("employee");
+  const [editStatus, setEditStatus] = useState<AccountStatus>("active");
+  const [savingEdit, setSavingEdit] = useState(false);
   const [nowMs] = useState(() => Date.now());
+
+  const openEditModal = (member: EmployeeProfile) => {
+    setEditingMember(member);
+    setEditFullName(member.fullName);
+    setEditEmail(member.email);
+    setEditDepartment(member.department);
+    setEditDesignation(member.designation);
+    setEditRole(member.role === "admin" ? "admin" : "employee");
+    setEditStatus(member.accountStatus);
+  };
 
   const isSuperAdmin = currentUser?.role === "super_admin";
   const isAdmin = isSuperAdmin || currentUser?.role === "admin";
@@ -178,6 +203,7 @@ export function EmployeeDirectoryView() {
               <th className="px-4 py-2.5">Invitation</th>
               <th className="px-4 py-2.5">Joined / Activated</th>
               <th className="px-4 py-2.5 text-right">Assigned Tasks</th>
+              {isSuperAdmin && <th className="px-4 py-2.5 text-right">Edit</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-[#e6e9ef]">
@@ -294,6 +320,23 @@ export function EmployeeDirectoryView() {
                   <td className="px-4 py-3 text-right font-semibold text-[#323338]">
                     {taskCount}
                   </td>
+                  {isSuperAdmin && (
+                    <td className="px-4 py-3 text-right">
+                      {!isMemberSuperAdmin ? (
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(member)}
+                          className="inline-flex items-center gap-1 rounded border border-[#d0d4e4] bg-white px-2.5 py-1 text-xs font-medium text-[#323338] hover:border-[#0073ea] hover:text-[#0073ea] cursor-pointer"
+                          title={`Edit ${member.fullName}`}
+                        >
+                          <Pencil className="h-3 w-3" />
+                          Edit
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-[#9699a6]">Owner</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -528,6 +571,129 @@ export function EmployeeDirectoryView() {
               </Button>
             </div>
           </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={Boolean(editingMember)}
+        onClose={() => setEditingMember(null)}
+        title="Edit Employee Account"
+        description="Super Admin can update display name, login email, department, role, and account status. Changes sync to Supabase Auth immediately."
+        maxWidthClass="max-w-md"
+      >
+        {editingMember && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editFullName.trim() || !editEmail.trim()) return;
+              setSavingEdit(true);
+              const ok = await updateMember({
+                id: editingMember.id,
+                fullName: editFullName.trim(),
+                email: editEmail.trim(),
+                department: editDepartment.trim() || "Operations",
+                designation: editDesignation.trim() || "Employee",
+                role: editRole,
+                accountStatus: editStatus,
+              });
+              setSavingEdit(false);
+              if (ok) setEditingMember(null);
+            }}
+            className="space-y-3.5"
+          >
+            <div>
+              <label className="block text-xs font-medium text-[#323338] mb-1">
+                Full Name
+              </label>
+              <Input
+                required
+                value={editFullName}
+                onChange={(e) => setEditFullName(e.target.value)}
+                placeholder="Employee full name"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#323338] mb-1">
+                Email Address (Login Email)
+              </label>
+              <Input
+                required
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                placeholder="name@vimimagic.in"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#323338] mb-1">
+                  Department
+                </label>
+                <Input
+                  value={editDepartment}
+                  onChange={(e) => setEditDepartment(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#323338] mb-1">
+                  Designation
+                </label>
+                <Input
+                  value={editDesignation}
+                  onChange={(e) => setEditDesignation(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-[#323338] mb-1">
+                  Role
+                </label>
+                <select
+                  value={editRole}
+                  onChange={(e) => setEditRole(e.target.value as "admin" | "employee")}
+                  className="h-8 w-full rounded-[4px] border border-[#c3c6d4] bg-white px-2 text-xs"
+                >
+                  <option value="employee">Employee</option>
+                  <option
+                    value="admin"
+                    disabled={
+                      editingMember.role !== "admin" && metrics.adminSlotsFull
+                    }
+                  >
+                    Admin
+                  </option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#323338] mb-1">
+                  Account Status
+                </label>
+                <select
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value as AccountStatus)}
+                  className="h-8 w-full rounded-[4px] border border-[#c3c6d4] bg-white px-2 text-xs"
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                  <option value="suspended">Suspended</option>
+                  <option value="invited">Invited</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingMember(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" disabled={savingEdit}>
+                {savingEdit ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
+          </form>
         )}
       </Modal>
 
