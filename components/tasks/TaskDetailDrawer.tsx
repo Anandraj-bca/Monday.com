@@ -55,7 +55,8 @@ function TaskDetailDrawerBody({
     openAiWithPrompt,
   } = useWorkspaceStore();
 
-  const isAdmin = currentUser?.role === "admin";
+  const isAdmin =
+    currentUser?.role === "admin" || currentUser?.role === "super_admin";
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
   const [commentBody, setCommentBody] = useState("");

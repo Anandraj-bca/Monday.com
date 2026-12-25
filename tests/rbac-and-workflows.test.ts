@@ -367,6 +367,8 @@ const createClientMock = () => ({
 });
 
 vi.mock("@/lib/supabase/config", () => ({
+  PRODUCTION_APP_URL: "https://vimi-workspace.vercel.app",
+  getAppOrigin: () => "https://vimi-workspace.vercel.app",
   isSupabaseConfigured: () => true,
   isServiceRoleConfigured: () => true,
   getAiConfigurationStatus: () => ({
@@ -780,6 +782,19 @@ describe("Vimi Workspace strict two-role RBAC, auth security & workflows", () =>
       created_at: new Date().toISOString(),
     });
 
+    mockState.db.profiles.push({
+      id: "sa-owner",
+      full_name: "Anand Owner",
+      email: "anand.connectspvt@gmail.com",
+      role: "super_admin",
+      account_status: "active",
+      is_active: true,
+      department: "Leadership & Operations",
+      designation: "Super Admin",
+      joined_at: new Date().toISOString(),
+      created_at: new Date().toISOString(),
+    });
+
     type ProfileSlotRow = {
       id: string;
       role: string;
@@ -793,8 +808,8 @@ describe("Vimi Workspace strict two-role RBAC, auth security & workflows", () =>
     ).toBe(false);
 
     mockState.authUser = {
-      id: "admin-1",
-      email: "admin@vimimagic.com",
+      id: "sa-owner",
+      email: "anand.connectspvt@gmail.com",
       email_confirmed_at: new Date().toISOString(),
     };
 

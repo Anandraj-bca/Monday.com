@@ -1,45 +1,49 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
 
 export function VimiLogoMark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 32 32"
-      fill="none"
-      aria-label="Vimi Magic"
-      className={cn("h-7 w-7 shrink-0", className)}
-    >
-      <rect width="32" height="32" rx="8" fill="#0073ea" />
-      <path
-        d="M8.5 10.5L16 23L23.5 10.5H19.4L16 16.5L12.6 10.5H8.5Z"
-        fill="#ffffff"
-      />
-      <circle cx="16" cy="9" r="2.1" fill="#00c875" />
-    </svg>
+    <Image
+      src="/brand/vimimagic-mark.png"
+      alt="Vimi Magic"
+      width={32}
+      height={32}
+      className={cn("h-7 w-7 shrink-0 object-contain", className)}
+      priority
+    />
   );
 }
 
 export function VimiWordmark({
+  href = "/workspace",
   showTagline = false,
+  heightClass = "h-6 sm:h-7",
   className,
 }: {
+  href?: string;
   showTagline?: boolean;
+  heightClass?: string;
   className?: string;
 }) {
   return (
-    <Link href="/workspace" className={cn("flex items-center gap-2", className)}>
-      <VimiLogoMark />
-      <div className="leading-none">
-        <div className="text-[14px] font-bold tracking-tight text-[#323338]">
-          VIMI <span className="text-[#0073ea]">WORKSPACE</span>
-        </div>
+    <Link href={href} className={cn("flex items-center gap-2 shrink-0", className)}>
+      <div className="flex flex-col leading-none">
+        <Image
+          src="/brand/vimimagic-logo.png"
+          alt="Vimi Magic Workspace"
+          width={186}
+          height={30}
+          className={cn("w-auto object-contain", heightClass)}
+          priority
+        />
         {showTagline ? (
-          <div className="text-[10px] font-medium text-[#676879] mt-0.5">
+          <span className="text-[10px] font-semibold tracking-wider uppercase text-[#676879] mt-1">
             Plan. Manage. Deliver.
-          </div>
+          </span>
         ) : null}
       </div>
     </Link>

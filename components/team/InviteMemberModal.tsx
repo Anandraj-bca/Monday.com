@@ -6,7 +6,8 @@ import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
-import type { UserRole } from "@/types/domain";
+
+type InvitableRole = "admin" | "employee";
 
 export function InviteMemberModal({
   open,
@@ -15,18 +16,21 @@ export function InviteMemberModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const { state, inviteMember } = useWorkspaceStore();
+  const { state, currentUser, inviteMember } = useWorkspaceStore();
+  const isSuperAdmin = currentUser?.role === "super_admin";
+
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [department, setDepartment] = useState("Operations");
   const [designation, setDesignation] = useState("Employee");
-  const [role, setRole] = useState<UserRole>("employee");
+  const [role, setRole] = useState<InvitableRole>("employee");
   const [submitting, setSubmitting] = useState(false);
   const [createdInviteUrl, setCreatedInviteUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const { activeAdmins, maxAdmins, adminSlotsFull } = useMemo(() => {
     const max = state?.settings.maxActiveAdmins ?? 5;
+    // Super Admin does NOT consume one of the 5 Admin slots
     const active = (state?.profiles ?? []).filter(
       (p) => p.role === "admin" && p.accountStatus === "active" && p.isActive,
     ).length;
@@ -54,7 +58,7 @@ export function InviteMemberModal({
         email: email.trim(),
         department: department.trim() || "Operations",
         designation: designation.trim() || "Employee",
-        role,
+        role: isSuperAdmin ? role : "employee",
       });
       if (res.ok) {
         setFullName("");
@@ -74,8 +78,8 @@ export function InviteMemberModal({
     <Modal
       open={open}
       onClose={handleClose}
-      title="Invite Vimi Magic Employee"
-      description="Only invited employees can activate an account and sign in."
+      title="Invite Vimi Magic Member"
+      description="Only invited users can activate an account and sign in via Resend email verification."
       maxWidthClass="max-w-md"
     >
       {createdInviteUrl ? (
@@ -83,10 +87,10 @@ export function InviteMemberModal({
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 space-y-1">
             <div className="font-semibold flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              Invitation Created & Sent
+              Invitation Created
             </div>
             <p className="text-emerald-800/90">
-              You can also copy and share this single-use acceptance link directly with the invited employee:
+              An email invitation was dispatched via Resend. You can also copy this single-use activation link:
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -129,7 +133,7 @@ export function InviteMemberModal({
             <Input
               required
               type="email"
-              placeholder="priya@vimimagic.com"
+              placeholder="priya@vimimagic.in"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -159,29 +163,37 @@ export function InviteMemberModal({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="block text-xs font-medium text-[#323338]">
-                Access Role
+                Assigned Role
               </label>
               <span className="text-[11px] font-medium text-[#676879]">
-                Active Admins: {activeAdmins} / {maxAdmins}
+                Admin Slots: {activeAdmins} / {maxAdmins} (excl. Super Admin)
               </span>
             </div>
             <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as UserRole)}
-              className="h-8 w-full rounded-[4px] border border-[#c3c6d4] bg-white px-2.5 text-[13px] text-[#323338] focus:border-[#0073ea] focus:outline-none"
+              value={isSuperAdmin ? role : "employee"}
+              disabled={!isSuperAdmin}
+              onChange={(e) => setRole(e.target.value as InvitableRole)}
+              className="h-8 w-full rounded-[4px] border border-[#c3c6d4] bg-white px-2.5 text-[13px] text-[#323338] focus:border-[#0073ea] focus:outline-none disabled:bg-[#f5f6f8]"
             >
               <option value="employee">
                 Employee — My Work, assigned boards & daily check-ins
               </option>
-              <option value="admin" disabled={adminSlotsFull}>
-                Admin — Full system access{" "}
-                {adminSlotsFull ? `(Limit reached: ${activeAdmins}/${maxAdmins})` : ""}
-              </option>
+              {isSuperAdmin && (
+                <option value="admin" disabled={adminSlotsFull}>
+                  Admin — Organization operations & team management{" "}
+                  {adminSlotsFull ? `(Limit reached: ${activeAdmins}/${maxAdmins})` : ""}
+                </option>
+              )}
             </select>
-            {adminSlotsFull && (
+            {!isSuperAdmin && (
+              <p className="mt-1.5 text-[11px] text-[#676879]">
+                Only the Super Admin can invite additional Administrators.
+              </p>
+            )}
+            {isSuperAdmin && adminSlotsFull && (
               <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-amber-700">
                 <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                Maximum of {maxAdmins} active administrators reached. Deactivate an existing admin before adding another.
+                Maximum of {maxAdmins} active additional administrators reached.
               </p>
             )}
           </div>

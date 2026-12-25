@@ -27,7 +27,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  if (auth.context.profile.role === "admin") {
+  if (
+    auth.context.profile.role === "admin" ||
+    auth.context.profile.role === "super_admin"
+  ) {
     return NextResponse.json({ tasks: tasks ?? [] });
   }
 

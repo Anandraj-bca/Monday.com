@@ -118,7 +118,10 @@ export default function AdminDashboardPage() {
 
   if (!state) return null;
 
-  if (currentUser?.role !== "admin") {
+  if (
+    currentUser?.role !== "admin" &&
+    currentUser?.role !== "super_admin"
+  ) {
     return (
       <div className="flex-1 flex items-center justify-center p-8 bg-white">
         <div className="max-w-md text-center space-y-3 rounded-2xl border border-[#e6e9ef] p-7">

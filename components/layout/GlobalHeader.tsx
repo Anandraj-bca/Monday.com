@@ -16,7 +16,7 @@ import {
   Settings,
   UserPlus,
 } from "lucide-react";
-import { VimiLogoMark } from "@/components/common/VimiLogo";
+import { VimiWordmark } from "@/components/common/VimiLogo";
 import { Avatar } from "@/components/ui/avatar";
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
 import { formatRelativeTimestamp } from "@/lib/utils/dates";
@@ -39,7 +39,8 @@ export function GlobalHeader({
     markNotificationRead,
     signOut,
   } = useWorkspaceStore();
-  const isAdmin = currentUser?.role === "admin";
+  const isSuperAdmin = currentUser?.role === "super_admin";
+  const isAdmin = isSuperAdmin || currentUser?.role === "admin";
   const router = useRouter();
   const [openMenu, setOpenMenu] = useState<
     "notifications" | "inbox" | "apps" | "switcher" | "profile" | null
@@ -80,12 +81,12 @@ export function GlobalHeader({
           <Menu className="h-4 w-4" />
         </button>
 
-        <Link href="/workspace" className="flex items-center gap-2 shrink-0">
-          <VimiLogoMark className="h-7 w-7" />
-          <span className="hidden sm:inline text-[14px] font-bold tracking-tight text-[#323338]">
-            Vimi Magic
-          </span>
-        </Link>
+        <VimiWordmark
+          href={
+            isSuperAdmin ? "/super-admin" : isAdmin ? "/admin" : "/my-work"
+          }
+          heightClass="h-6 sm:h-7"
+        />
 
         <Link
           href="/settings"
@@ -349,6 +350,9 @@ export function GlobalHeader({
                 Vimi Magic Modules
               </div>
               {[
+                ...(isSuperAdmin
+                  ? [{ label: "Super Admin Panel", href: "/super-admin" }]
+                  : []),
                 ...(isAdmin
                   ? [{ label: "Admin Control Panel", href: "/admin" }]
                   : []),

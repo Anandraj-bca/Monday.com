@@ -15,6 +15,27 @@ export type AuthCheckResult =
   | { ok: true; context: AuthenticatedContext }
   | { ok: false; status: number; code: string; error: string };
 
+export function isSuperAdminRole(role: string | null | undefined): boolean {
+  return role === "super_admin";
+}
+
+export function isAdminOrSuperAdminRole(role: string | null | undefined): boolean {
+  return role === "super_admin" || role === "admin";
+}
+
+export function getRoleRedirectPath(
+  role: UserRole,
+): "/super-admin" | "/admin" | "/my-work" {
+  if (role === "super_admin") return "/super-admin";
+  if (role === "admin") return "/admin";
+  return "/my-work";
+}
+
+/**
+ * Counts strictly active additional Admin accounts (`role === "admin"`).
+ * The Super Admin does NOT consume one of the 5 Admin slots.
+ * Inactive and suspended Admins do NOT consume active slots.
+ */
 export function countActiveAdmins(
   profiles: Array<{
     role: string;
@@ -25,9 +46,31 @@ export function countActiveAdmins(
   }>,
 ): number {
   return profiles.filter((p) => {
-    const status = p.accountStatus ?? p.account_status ?? (p.isActive ?? p.is_active ? "active" : "inactive");
+    const status =
+      p.accountStatus ??
+      p.account_status ??
+      (p.isActive ?? p.is_active ? "active" : "inactive");
     const active = p.isActive ?? p.is_active ?? status === "active";
     return p.role === "admin" && status === "active" && active === true;
+  }).length;
+}
+
+export function countActiveSuperAdmins(
+  profiles: Array<{
+    role: string;
+    accountStatus?: AccountStatus;
+    account_status?: string;
+    isActive?: boolean;
+    is_active?: boolean;
+  }>,
+): number {
+  return profiles.filter((p) => {
+    const status =
+      p.accountStatus ??
+      p.account_status ??
+      (p.isActive ?? p.is_active ? "active" : "inactive");
+    const active = p.isActive ?? p.is_active ?? status === "active";
+    return p.role === "super_admin" && status === "active" && active === true;
   }).length;
 }
 
@@ -77,7 +120,11 @@ export function validateProfileAccess(params: {
     revoked_at?: string | null;
   } | null;
 }):
-  | { ok: true; profile: EmployeeProfile; redirectTo: "/admin" | "/my-work" }
+  | {
+      ok: true;
+      profile: EmployeeProfile;
+      redirectTo: "/super-admin" | "/admin" | "/my-work";
+    }
   | { ok: false; status: number; code: string; error: string } {
   if (!params.emailConfirmedAt) {
     return {
@@ -98,24 +145,24 @@ export function validateProfileAccess(params: {
   }
 
   const role = params.profile.role;
-  if (role !== "admin" && role !== "employee") {
+  if (role !== "super_admin" && role !== "admin" && role !== "employee") {
     return {
       ok: false,
       status: 403,
       code: "INVALID_ROLE",
-      error: "Your account role is invalid. Contact an administrator.",
+      error: "Account role configuration is invalid. Contact the Super Admin.",
     };
   }
 
-  const accountStatus = (params.profile.account_status ??
-    (params.profile.is_active ? "active" : "inactive")) as AccountStatus;
+  const accountStatus: AccountStatus = (params.profile.account_status as AccountStatus) ??
+    (params.profile.is_active ? "active" : "inactive");
 
   if (accountStatus === "suspended") {
     return {
       ok: false,
       status: 403,
       code: "ACCOUNT_SUSPENDED",
-      error: "Your account has been suspended by an administrator.",
+      error: "Your account has been suspended. Contact the Super Admin.",
     };
   }
 
@@ -124,7 +171,10 @@ export function validateProfileAccess(params: {
       ok: false,
       status: 403,
       code: "ACCOUNT_INACTIVE",
-      error: "Your account is inactive. Contact an administrator to reactivate access.",
+      error:
+        accountStatus === "invited"
+          ? "Please complete your invitation setup before signing in."
+          : "Your account is inactive. Contact the Super Admin.",
     };
   }
 
@@ -133,34 +183,28 @@ export function validateProfileAccess(params: {
       ok: false,
       status: 403,
       code: "INVITATION_PENDING",
-      error: "Please complete your invitation acceptance before accessing the workspace.",
+      error: "Please accept your invitation and create a password before signing in.",
     };
   }
 
   if (params.latestInvitation) {
-    const invStatus = params.latestInvitation.status;
-    if (invStatus === "revoked" || params.latestInvitation.revoked_at) {
+    if (
+      params.latestInvitation.status === "revoked" ||
+      params.latestInvitation.revoked_at
+    ) {
       return {
         ok: false,
         status: 403,
         code: "INVITATION_REVOKED",
-        error: "Your workspace invitation was revoked.",
+        error: "Your workspace invitation has been revoked.",
       };
     }
-    if (invStatus === "pending") {
+    if (params.latestInvitation.status === "pending") {
       return {
         ok: false,
         status: 403,
         code: "INVITATION_PENDING",
-        error: "Please complete invitation acceptance before signing in.",
-      };
-    }
-    if (invStatus === "expired") {
-      return {
-        ok: false,
-        status: 403,
-        code: "INVITATION_EXPIRED",
-        error: "Your workspace invitation has expired.",
+        error: "Please complete your invitation setup before signing in.",
       };
     }
   }
@@ -173,7 +217,7 @@ export function validateProfileAccess(params: {
     avatarColor: params.profile.avatar_color ?? "#0073ea",
     department: params.profile.department ?? "Operations",
     departmentId: params.profile.department_id ?? null,
-    designation: params.profile.designation ?? (role === "admin" ? "Workspace Admin" : "Employee"),
+    designation: params.profile.designation ?? "Employee",
     role: role as UserRole,
     accountStatus,
     isActive: params.profile.is_active,
@@ -184,7 +228,7 @@ export function validateProfileAccess(params: {
   return {
     ok: true,
     profile: mapped,
-    redirectTo: role === "admin" ? "/admin" : "/my-work",
+    redirectTo: getRoleRedirectPath(mapped.role),
   };
 }
 
@@ -247,12 +291,26 @@ export async function requireAuthenticatedProfile(): Promise<AuthCheckResult> {
 export async function requireAdminProfile(): Promise<AuthCheckResult> {
   const auth = await requireAuthenticatedProfile();
   if (!auth.ok) return auth;
-  if (auth.context.profile.role !== "admin") {
+  if (!isAdminOrSuperAdminRole(auth.context.profile.role)) {
     return {
       ok: false,
       status: 403,
       code: "ADMIN_REQUIRED",
       error: "Administrator privileges are required for this operation.",
+    };
+  }
+  return auth;
+}
+
+export async function requireSuperAdminProfile(): Promise<AuthCheckResult> {
+  const auth = await requireAuthenticatedProfile();
+  if (!auth.ok) return auth;
+  if (!isSuperAdminRole(auth.context.profile.role)) {
+    return {
+      ok: false,
+      status: 403,
+      code: "SUPER_ADMIN_REQUIRED",
+      error: "Super Admin authority is required for this operation.",
     };
   }
   return auth;
@@ -279,12 +337,13 @@ export async function notifyAllActiveAdmins(params: {
   const admin = createSupabaseAdminClient();
   const { data: admins } = await admin
     .from("profiles")
-    .select("id, account_status, is_active")
-    .eq("role", "admin")
+    .select("id, role, account_status, is_active")
     .eq("is_active", true);
 
   const activeAdmins = (admins ?? []).filter(
-    (a) => !a.account_status || a.account_status === "active",
+    (a) =>
+      isAdminOrSuperAdminRole(a.role) &&
+      (!a.account_status || a.account_status === "active"),
   );
   if (activeAdmins.length === 0) return;
 
@@ -299,4 +358,53 @@ export async function notifyAllActiveAdmins(params: {
       body: params.body,
     })),
   );
+}
+
+export async function logRoleChangeAudit(params: {
+  actorId: string;
+  actorEmail: string;
+  targetProfileId?: string | null;
+  targetEmail: string;
+  action: string;
+  previousRole?: string | null;
+  newRole?: string | null;
+  previousStatus?: string | null;
+  newStatus?: string | null;
+  details: string;
+}) {
+  const admin = createSupabaseAdminClient();
+  try {
+    await admin.from("role_change_audit").insert({
+      actor_profile_id: params.actorId,
+      actor_email: params.actorEmail,
+      target_profile_id: params.targetProfileId ?? null,
+      target_email: params.targetEmail,
+      action: params.action,
+      previous_role: params.previousRole ?? null,
+      new_role: params.newRole ?? null,
+      previous_status: params.previousStatus ?? null,
+      new_status: params.newStatus ?? null,
+      details: params.details,
+    });
+  } catch {
+    // Gracefully skip if migration 0003 has not been executed yet
+  }
+
+  const { data: anyBoard } = await admin
+    .from("boards")
+    .select("id")
+    .limit(1)
+    .maybeSingle();
+  if (anyBoard) {
+    await admin.from("task_activity").insert({
+      board_id: anyBoard.id,
+      actor_id: params.actorId,
+      action: params.action,
+      entity_type: "profile",
+      field_name: "role",
+      old_value: params.previousRole ?? null,
+      new_value: params.newRole ?? null,
+      summary: params.details,
+    });
+  }
 }

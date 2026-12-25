@@ -49,7 +49,8 @@ export function BoardHeader({
     createAutomation,
     openAiWithPrompt,
   } = useWorkspaceStore();
-  const isAdmin = currentUser?.role === "admin";
+  const isAdmin =
+    currentUser?.role === "admin" || currentUser?.role === "super_admin";
   const { toast } = useToast();
   const router = useRouter();
 

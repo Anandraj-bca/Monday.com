@@ -121,6 +121,22 @@ export function WaveMorphAuthCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isInviteSide]);
 
+  // Surface Supabase hash fragment errors (e.g. #error=access_denied&error_code=otp_expired)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const rawHash = window.location.hash;
+    if (!rawHash || !rawHash.includes("error")) return;
+    const params = new URLSearchParams(rawHash.replace(/^#/, ""));
+    const code = params.get("error_code") || params.get("error");
+    if (code) {
+      const message =
+        code === "otp_expired"
+          ? "This invitation link has expired or was already used. Ask an administrator to click Resend Invitation for a fresh link."
+          : "This invitation link is invalid or denied. Please request a fresh invitation from an administrator.";
+      setTimeout(() => setErrorMsg(message), 0);
+    }
+  }, []);
+
   // Auto-verify token if launched on /accept-invite?token=...
   useEffect(() => {
     const clean = initialToken.trim();
@@ -382,22 +398,17 @@ export function WaveMorphAuthCard({
           {!isInviteSide ? (
             <div className="flex flex-col justify-between h-full md:pr-10">
               <div>
-                <div className="inline-flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-3.5 py-2 mb-8">
+                <div className="inline-flex flex-col gap-1 bg-white rounded-2xl px-4 py-3 mb-8 shadow-sm">
                   <Image
                     src="/brand/vimimagic-logo.png"
                     alt="Vimi Magic"
-                    width={36}
-                    height={36}
-                    className="rounded-lg bg-white p-0.5 object-contain"
+                    width={196}
+                    height={31}
+                    className="h-8 w-auto object-contain"
                     priority
                   />
-                  <div>
-                    <div className="text-sm font-bold tracking-tight text-white">
-                      VIMI WORKSPACE
-                    </div>
-                    <div className="text-[11px] text-blue-100/90">
-                      Vimi Magic Internal Operations
-                    </div>
+                  <div className="text-[11px] font-semibold tracking-wider uppercase text-[#0073ea]">
+                    Vimi Workspace · Internal Operations
                   </div>
                 </div>
 
@@ -438,15 +449,16 @@ export function WaveMorphAuthCard({
             </div>
           ) : (
             <div className="flex flex-col justify-center h-full md:pr-6">
-              <div className="flex items-center gap-2.5 mb-5">
+              <div className="flex flex-col gap-1 mb-5">
                 <Image
                   src="/brand/vimimagic-logo.png"
                   alt="Vimi Magic"
-                  width={32}
-                  height={32}
-                  className="rounded-lg border border-[#e6e9ef] object-contain"
+                  width={168}
+                  height={27}
+                  className="h-7 w-auto object-contain self-start"
+                  priority
                 />
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#0073ea]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#0073ea]">
                   Invitation Onboarding
                 </span>
               </div>
@@ -653,13 +665,11 @@ export function WaveMorphAuthCard({
                     <Image
                       src="/brand/vimimagic-logo.png"
                       alt="Vimi Magic"
-                      width={32}
-                      height={32}
-                      className="rounded-lg border border-[#e6e9ef] object-contain"
+                      width={168}
+                      height={27}
+                      className="h-7 w-auto object-contain"
+                      priority
                     />
-                    <span className="text-sm font-bold text-[#323338]">
-                      VIMI WORKSPACE
-                    </span>
                   </div>
 
                   <span className="inline-flex w-fit items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-[#0073ea] text-[11px] font-semibold mb-3">
@@ -775,21 +785,16 @@ export function WaveMorphAuthCard({
           ) : (
             <div className="flex flex-col justify-between h-full md:pl-10">
               <div>
-                <div className="inline-flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-3.5 py-2 mb-8">
+                <div className="inline-flex flex-col gap-1 bg-white rounded-2xl px-4 py-3 mb-8 shadow-sm">
                   <Image
                     src="/brand/vimimagic-logo.png"
                     alt="Vimi Magic"
-                    width={36}
-                    height={36}
-                    className="rounded-lg bg-white p-0.5 object-contain"
+                    width={196}
+                    height={31}
+                    className="h-8 w-auto object-contain"
                   />
-                  <div>
-                    <div className="text-sm font-bold tracking-tight text-white">
-                      VIMI WORKSPACE
-                    </div>
-                    <div className="text-[11px] text-blue-100/90">
-                      Team Onboarding
-                    </div>
+                  <div className="text-[11px] font-semibold tracking-wider uppercase text-[#0073ea]">
+                    Team Onboarding
                   </div>
                 </div>
 

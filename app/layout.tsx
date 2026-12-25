@@ -6,6 +6,11 @@ export const metadata: Metadata = {
   title: "VIMI WORKSPACE — Plan. Manage. Deliver.",
   description:
     "Internal work management platform for Vimi Magic — boards, Kanban, reporting, team operations, and workflows.",
+  icons: {
+    icon: "/brand/vimimagic-mark.png",
+    shortcut: "/brand/vimimagic-mark.png",
+    apple: "/brand/vimimagic-mark.png",
+  },
 };
 
 export default function RootLayout({

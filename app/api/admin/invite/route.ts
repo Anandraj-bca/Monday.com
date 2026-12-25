@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getAppOrigin } from "@/lib/supabase/config";
 import {
   canAssignActiveAdminSlot,
   getMaxActiveAdmins,
+  isSuperAdminRole,
+  logRoleChangeAudit,
   requireAdminProfile,
 } from "@/lib/services/rbac-server";
 import { inviteMemberSchema } from "@/lib/validations/schemas";
@@ -17,7 +20,7 @@ const manageInviteSchema = z.object({
 export async function POST(request: Request) {
   const auth = await requireAdminProfile();
   if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
+    return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
   }
 
   const body = await request.json().catch(() => null);
@@ -26,6 +29,17 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message ?? "Invalid invitation payload" },
       { status: 400 },
+    );
+  }
+
+  // Only the Super Admin can invite additional Administrators
+  if (parsed.data.role === "admin" && !isSuperAdminRole(auth.context.profile.role)) {
+    return NextResponse.json(
+      {
+        error: "Only the Super Admin can invite additional Administrators.",
+        code: "SUPER_ADMIN_REQUIRED",
+      },
+      { status: 403 },
     );
   }
 
@@ -39,7 +53,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Workspace missing" }, { status: 404 });
   }
 
-  // Enforce 5-admin active slot limit when inviting an administrator
+  // Enforce 5-admin active slot limit (Super Admin does NOT count toward limit)
   if (parsed.data.role === "admin") {
     const [{ data: allProfiles }, maxAdmins] = await Promise.all([
       admin.from("profiles").select("id, role, account_status, is_active"),
@@ -52,7 +66,7 @@ export async function POST(request: Request) {
     if (!slot.allowed) {
       return NextResponse.json(
         {
-          error: `Maximum of ${slot.maxActiveAdmins} active administrators reached (${slot.currentActiveAdmins}/${slot.maxActiveAdmins}). Deactivate an existing admin or invite as Employee.`,
+          error: `Maximum of ${slot.maxActiveAdmins} active additional administrators reached (${slot.currentActiveAdmins}/${slot.maxActiveAdmins}). Deactivate an existing admin, increase the limit, or invite as Employee.`,
           code: "ADMIN_LIMIT_REACHED",
         },
         { status: 409 },
@@ -105,11 +119,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || new URL(request.url).origin;
+  const origin = getAppOrigin(request);
   const acceptPath = `/accept-invite?token=${encodeURIComponent(token)}`;
   const redirectTo = `${origin}${acceptPath}`;
 
-  // Send Supabase invitation email (or surface link if SMTP rate-limited)
   let emailSent = true;
   let emailWarning: string | undefined;
   const { error: emailErr } = await admin.auth.admin.inviteUserByEmail(
@@ -118,6 +131,7 @@ export async function POST(request: Request) {
       redirectTo,
       data: {
         full_name: parsed.data.fullName,
+        role: parsed.data.role,
         invitation_token: token,
       },
     },
@@ -141,21 +155,15 @@ export async function POST(request: Request) {
     ]);
   }
 
-  const { data: anyBoard } = await admin
-    .from("boards")
-    .select("id")
-    .limit(1)
-    .maybeSingle();
-  if (anyBoard) {
-    await admin.from("task_activity").insert({
-      board_id: anyBoard.id,
-      actor_id: auth.context.userId,
-      action: "employee_invited",
-      entity_type: "invitation",
-      new_value: parsed.data.role,
-      summary: `${auth.context.profile.fullName} invited ${parsed.data.email} as ${parsed.data.role}`,
-    });
-  }
+  await logRoleChangeAudit({
+    actorId: auth.context.userId,
+    actorEmail: auth.context.email,
+    targetEmail: parsed.data.email,
+    action: "employee_invited",
+    newRole: parsed.data.role,
+    newStatus: "invited",
+    details: `${auth.context.profile.fullName} invited ${parsed.data.email} as ${parsed.data.role}`,
+  });
 
   return NextResponse.json({
     ok: true,
@@ -169,7 +177,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const auth = await requireAdminProfile();
   if (!auth.ok) {
-    return NextResponse.json({ error: auth.error }, { status: auth.status });
+    return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
   }
 
   const body = await request.json().catch(() => null);
@@ -192,11 +200,16 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invitation not found" }, { status: 404 });
   }
 
-  const { data: anyBoard } = await admin
-    .from("boards")
-    .select("id")
-    .limit(1)
-    .maybeSingle();
+  // Only Super Admin can manage Admin invitations
+  if (invite.role === "admin" && !isSuperAdminRole(auth.context.profile.role)) {
+    return NextResponse.json(
+      {
+        error: "Only the Super Admin can revoke or resend Administrator invitations.",
+        code: "SUPER_ADMIN_REQUIRED",
+      },
+      { status: 403 },
+    );
+  }
 
   if (parsed.data.action === "revoke") {
     const { error } = await admin
@@ -206,19 +219,18 @@ export async function PATCH(request: Request) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
-    if (anyBoard) {
-      await admin.from("task_activity").insert({
-        board_id: anyBoard.id,
-        actor_id: auth.context.userId,
-        action: "invitation_revoked",
-        entity_type: "invitation",
-        summary: `${auth.context.profile.fullName} revoked invitation for ${invite.email}`,
-      });
-    }
+    await logRoleChangeAudit({
+      actorId: auth.context.userId,
+      actorEmail: auth.context.email,
+      targetEmail: invite.email,
+      action: "invitation_revoked",
+      previousRole: invite.role,
+      details: `${auth.context.profile.fullName} revoked invitation for ${invite.email}`,
+    });
     return NextResponse.json({ ok: true, status: "revoked" });
   }
 
-  // Resend with fresh token and 7-day expiry
+  // Resend with fresh token and 7-day expiry using canonical origin
   const nextToken = randomUUID();
   const nextExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
   await admin
@@ -228,10 +240,45 @@ export async function PATCH(request: Request) {
       token: nextToken,
       expires_at: nextExpiry,
       revoked_at: null,
+      accepted_at: null,
     })
     .eq("id", invite.id);
 
-  const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || new URL(request.url).origin;
+  const origin = getAppOrigin(request);
   const acceptUrl = `${origin}/accept-invite?token=${encodeURIComponent(nextToken)}`;
-  return NextResponse.json({ ok: true, status: "pending", acceptUrl });
+
+  let emailSent = true;
+  let emailWarning: string | undefined;
+  const { error: emailErr } = await admin.auth.admin.inviteUserByEmail(
+    invite.email,
+    {
+      redirectTo: acceptUrl,
+      data: {
+        full_name: invite.full_name,
+        role: invite.role,
+        invitation_token: nextToken,
+      },
+    },
+  );
+  if (emailErr) {
+    emailSent = false;
+    emailWarning = emailErr.message;
+  }
+
+  await logRoleChangeAudit({
+    actorId: auth.context.userId,
+    actorEmail: auth.context.email,
+    targetEmail: invite.email,
+    action: "invitation_resent",
+    newRole: invite.role,
+    details: `${auth.context.profile.fullName} resent invitation to ${invite.email}`,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    status: "pending",
+    acceptUrl,
+    emailSent,
+    emailWarning,
+  });
 }

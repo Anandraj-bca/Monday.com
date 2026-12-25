@@ -25,7 +25,10 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  if (auth.context.profile.role === "admin") {
+  if (
+    auth.context.profile.role === "admin" ||
+    auth.context.profile.role === "super_admin"
+  ) {
     return NextResponse.json({ boards: boards ?? [] });
   }
 

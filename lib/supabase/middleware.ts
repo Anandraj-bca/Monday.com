@@ -18,6 +18,7 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/bootstrap",
 ]);
 
+const SUPER_ADMIN_ONLY_PREFIXES = ["/super-admin", "/api/super-admin"];
 const ADMIN_ONLY_PREFIXES = ["/admin", "/team", "/settings", "/api/admin"];
 
 export async function updateSession(request: NextRequest) {
@@ -116,12 +117,32 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(dest);
   }
 
-  // Enforce strict role separation on Admin routes
+  // Enforce strict three-role separation on Super Admin and Admin routes
+  const isSuperAdminOnly = SUPER_ADMIN_ONLY_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+
+  if (isSuperAdminOnly && access.profile.role !== "super_admin") {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Super Admin privileges required." },
+        { status: 403 },
+      );
+    }
+    const deniedUrl = request.nextUrl.clone();
+    deniedUrl.pathname = "/access-denied";
+    return NextResponse.redirect(deniedUrl);
+  }
+
   const isAdminOnly = ADMIN_ONLY_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 
-  if (isAdminOnly && access.profile.role !== "admin") {
+  if (
+    isAdminOnly &&
+    access.profile.role !== "admin" &&
+    access.profile.role !== "super_admin"
+  ) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json(
         { error: "Administrator privileges required." },

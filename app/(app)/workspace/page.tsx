@@ -46,7 +46,8 @@ export default function WorkspaceHomePage() {
       };
     }
     const uid = currentUser?.id;
-    const isAdmin = currentUser?.role === "admin";
+    const isAdmin =
+      currentUser?.role === "admin" || currentUser?.role === "super_admin";
     const myTasks = state.tasks.filter(
       (t) =>
         t.ownerId === uid ||

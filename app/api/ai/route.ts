@@ -46,7 +46,9 @@ export async function POST(request: Request) {
       admin.from("board_members").select("board_id").eq("user_id", auth.context.userId),
     ]);
 
-  const isAdmin = auth.context.profile.role === "admin";
+  const isAdmin =
+    auth.context.profile.role === "admin" ||
+    auth.context.profile.role === "super_admin";
   const memberBoardIds = new Set((membersRes.data ?? []).map((m) => m.board_id));
 
   const visibleTasks = (tasksRes.data ?? []).filter((t: Record<string, unknown>) => {
@@ -93,7 +95,12 @@ export async function POST(request: Request) {
         department: String(p.department ?? "Operations"),
         departmentId: (p.department_id as string | null) ?? null,
         designation: String(p.designation ?? "Employee"),
-        role: p.role === "admin" ? "admin" : "employee",
+        role:
+          p.role === "super_admin"
+            ? "super_admin"
+            : p.role === "admin"
+              ? "admin"
+              : "employee",
         accountStatus: (p.account_status as WorkspaceState["profiles"][number]["accountStatus"]) ?? "active",
         isActive: Boolean(p.is_active ?? true),
         joinedAt: String(p.joined_at ?? p.created_at ?? ""),

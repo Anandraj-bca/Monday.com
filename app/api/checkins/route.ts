@@ -28,7 +28,8 @@ export async function POST(request: Request) {
   // Enforce: employees cannot mark On Leave without an approved leave record
   if (
     parsed.data.status === "on_leave" &&
-    auth.context.profile.role !== "admin"
+    auth.context.profile.role !== "admin" &&
+    auth.context.profile.role !== "super_admin"
   ) {
     const { data: leave } = await admin
       .from("leave_records")

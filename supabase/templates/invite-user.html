@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>You're Invited to Join Vimi Magic Workspace</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#323338;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f6fa;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e3e7f0;border-radius:16px;overflow:hidden;">
+            <tr>
+              <td style="padding:28px 32px 20px;border-bottom:1px solid #eef1f6;text-align:left;">
+                <img src="https://vimi-workspace.vercel.app/brand/vimimagic-logo.png" alt="Vimi Magic" width="180" style="display:block;height:auto;max-width:180px;border:0;" />
+                <div style="margin-top:8px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#0073ea;">
+                  Vimi Workspace &middot; Plan. Manage. Deliver.
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px 32px;">
+                <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#091f3e;">
+                  You're Invited to Join Vimi Magic Workspace
+                </h1>
+                <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#4f5260;">
+                  Hello {{ if .Data.full_name }}{{ .Data.full_name }}{{ else }}Team Member{{ end }},
+                </p>
+                <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#4f5260;">
+                  You have been invited to join the internal Vimi Magic workspace to collaborate on boards, tasks, daily check-ins, and reporting.
+                </p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f8f9fc;border:1px solid #e6e9ef;border-radius:10px;margin:0 0 24px;">
+                  <tr>
+                    <td style="padding:14px 18px;font-size:13px;line-height:1.7;color:#323338;">
+                      <div><strong>Invited Email:</strong> {{ .Email }}</div>
+                      <div><strong>Assigned Role:</strong> {{ if .Data.role }}{{ .Data.role }}{{ else }}employee{{ end }}</div>
+                      <div><strong>Expiry:</strong> This invitation link expires in 7 days</div>
+                    </td>
+                  </tr>
+                </table>
+                <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 24px;">
+                  <tr>
+                    <td align="center" style="border-radius:10px;background-color:#0073ea;">
+                      <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 28px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">
+                        Accept Invitation
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:#676879;">
+                  If the button does not work, copy and paste this link into your browser:
+                </p>
+                <p style="margin:0 0 20px;font-size:11px;line-height:1.5;word-break:break-all;color:#0073ea;">
+                  {{ .ConfirmationURL }}
+                </p>
+                <p style="margin:0;font-size:12px;line-height:1.5;color:#676879;">
+                  If you did not expect this invitation, you can safely ignore this email or contact us at
+                  <a href="mailto:connect@vimimagic.in" style="color:#0073ea;text-decoration:none;">connect@vimimagic.in</a>.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:16px 32px;background-color:#f8f9fc;border-top:1px solid #eef1f6;font-size:11px;color:#82869a;text-align:center;">
+                Vimi Magic Workspace &middot; Internal Operations Platform<br />
+                Sent from connect@vimimagic.in
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

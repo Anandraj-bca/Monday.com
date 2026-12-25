@@ -1,4 +1,19 @@
-export type UserRole = "admin" | "employee";
+export type UserRole = "super_admin" | "admin" | "employee";
+
+export interface RoleChangeAudit {
+  id: string;
+  targetProfileId: string | null;
+  targetEmail: string;
+  actorProfileId: string | null;
+  actorEmail: string;
+  action: string;
+  previousRole: string | null;
+  newRole: string | null;
+  previousStatus: string | null;
+  newStatus: string | null;
+  details: string;
+  createdAt: string;
+}
 
 export type AccountStatus = "invited" | "active" | "inactive" | "suspended";
 

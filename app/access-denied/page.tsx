@@ -10,16 +10,16 @@ export default function AccessDeniedPage() {
         <div className="mx-auto w-12 h-12 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center text-red-600 mb-4">
           <ShieldAlert className="w-6 h-6" />
         </div>
-        <div className="inline-flex items-center gap-2 mb-3">
+        <div className="flex flex-col items-center gap-1 mb-4">
           <Image
             src="/brand/vimimagic-logo.png"
             alt="Vimi Magic"
-            width={22}
-            height={22}
-            className="rounded object-contain"
+            width={162}
+            height={26}
+            className="h-6 w-auto object-contain"
           />
-          <span className="text-xs font-semibold text-[#676879]">
-            VIMI WORKSPACE SECURITY
+          <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#676879]">
+            Workspace Security
           </span>
         </div>
         <h1 className="text-xl font-bold text-[#323338]">Access Denied</h1>

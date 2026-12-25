@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
 import { ConfirmDialog } from "@/components/ui/modal";
+import { VimiLogoMark } from "@/components/common/VimiLogo";
 import { cn } from "@/lib/utils/cn";
 
 export function WorkspaceSidebar({
@@ -40,7 +41,8 @@ export function WorkspaceSidebar({
   onOpenNewBoard: () => void;
 }) {
   const { state, currentUser, updateBoard, deleteBoard } = useWorkspaceStore();
-  const isAdmin = currentUser?.role === "admin";
+  const isSuperAdmin = currentUser?.role === "super_admin";
+  const isAdmin = isSuperAdmin || currentUser?.role === "admin";
   const pathname = usePathname();
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -108,9 +110,7 @@ export function WorkspaceSidebar({
           className="flex flex-1 items-center justify-between rounded-[6px] border border-[#d0d4e4] bg-white px-2 py-1.5 text-[13px] font-semibold text-[#323338] hover:bg-[#f5f6f8] min-w-0"
         >
           <span className="flex items-center gap-2 min-w-0">
-            <span className="flex h-5 w-5 items-center justify-center rounded-[4px] bg-[#0073ea] text-[11px] font-bold text-white shrink-0">
-              M
-            </span>
+            <VimiLogoMark className="h-5 w-5" />
             <span className="truncate">
               {state?.workspace.name ?? "Main workspace"}
             </span>
@@ -145,6 +145,16 @@ export function WorkspaceSidebar({
       {/* Main Workspace Links */}
       <div className="flex-1 overflow-y-auto px-2.5 space-y-4">
         <div className="space-y-0.5">
+          {isSuperAdmin && (
+            <Link
+              href="/super-admin"
+              onClick={onCloseMobile}
+              className={navLinkClass(pathname.startsWith("/super-admin"))}
+            >
+              <ShieldCheck className="h-4 w-4 text-[#091f3e] shrink-0" />
+              <span className="font-semibold">Super Admin</span>
+            </Link>
+          )}
           {isAdmin && (
             <Link
               href="/admin"

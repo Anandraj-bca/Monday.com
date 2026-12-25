@@ -13,7 +13,8 @@ export const strictEmailSchema = z
   })
   .transform((val) => val.toLowerCase());
 
-export const userRoleSchema = z.enum(["admin", "employee"]);
+export const userRoleSchema = z.enum(["super_admin", "admin", "employee"]);
+export const invitableRoleSchema = z.enum(["admin", "employee"]);
 export const accountStatusSchema = z.enum([
   "invited",
   "active",
@@ -157,16 +158,26 @@ export const inviteMemberSchema = z.object({
   email: strictEmailSchema,
   department: z.string().trim().min(1).max(60),
   designation: z.string().trim().min(1).max(60),
-  role: userRoleSchema.default("employee"),
+  role: invitableRoleSchema.default("employee"),
 });
 
 export const updateMemberSchema = z.object({
   id: z.string().min(1),
-  role: userRoleSchema.optional(),
+  role: invitableRoleSchema.optional(),
   department: z.string().trim().min(1).max(60).optional(),
   designation: z.string().trim().min(1).max(60).optional(),
   accountStatus: accountStatusSchema.optional(),
   isActive: z.boolean().optional(),
+});
+
+export const updateWorkspaceSettingsSchema = z.object({
+  maxActiveAdmins: z.number().int().min(1).max(50),
+  checkinDeadlineTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).optional(),
+});
+
+export const transferOwnershipSchema = z.object({
+  targetUserId: z.string().min(1, "Target user is required"),
+  confirmationText: z.literal("TRANSFER OWNERSHIP"),
 });
 
 export const updateSelfProfileSchema = z.object({

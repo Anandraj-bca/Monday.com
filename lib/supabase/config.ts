@@ -1,5 +1,7 @@
 export type AiProviderId = "gemini" | "openai" | "anthropic";
 
+export const PRODUCTION_APP_URL = "https://vimi-workspace.vercel.app";
+
 export function isSupabaseConfigured(): boolean {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
@@ -10,6 +12,39 @@ export function isServiceRoleConfigured(): boolean {
   return Boolean(
     isSupabaseConfigured() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
   );
+}
+
+/**
+ * Returns the canonical public origin for emails, invites, and auth callbacks.
+ * In production/Vercel deployments, never emits a localhost URL.
+ */
+export function getAppOrigin(request?: Request): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
+  const isProd =
+    process.env.VERCEL === "1" || process.env.NODE_ENV === "production";
+
+  if (configured && configured.startsWith("http")) {
+    const isConfiguredLocal =
+      configured.includes("localhost") || configured.includes("127.0.0.1");
+    if (!isProd || !isConfiguredLocal) {
+      return configured;
+    }
+  }
+
+  if (isProd) {
+    return PRODUCTION_APP_URL;
+  }
+
+  if (request) {
+    try {
+      const origin = new URL(request.url).origin.replace(/\/+$/, "");
+      if (origin && origin.startsWith("http")) return origin;
+    } catch {
+      // Ignore malformed request URL
+    }
+  }
+
+  return "http://localhost:3000";
 }
 
 export interface AiConfigurationStatus {

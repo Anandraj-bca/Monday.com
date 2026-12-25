@@ -22,7 +22,8 @@ export function NewTaskModal({
   defaultGroupId?: string;
 }) {
   const { state, currentUser, createTask } = useWorkspaceStore();
-  const isAdmin = currentUser?.role === "admin";
+  const isAdmin =
+    currentUser?.role === "admin" || currentUser?.role === "super_admin";
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [groupId, setGroupId] = useState(defaultGroupId || groups[0]?.id || "");

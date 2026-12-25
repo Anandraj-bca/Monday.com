@@ -50,17 +50,17 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen bg-[#f4f6fa] flex items-center justify-center p-6">
       <div className="w-full max-w-md rounded-2xl bg-white border border-[#e6e9ef] shadow-lg p-8">
-        <div className="flex items-center gap-2.5 mb-6">
+        <div className="flex flex-col gap-1 mb-6">
           <Image
             src="/brand/vimimagic-logo.png"
             alt="Vimi Magic"
-            width={34}
-            height={34}
-            className="rounded-lg border border-[#e6e9ef] object-contain"
+            width={168}
+            height={27}
+            className="h-7 w-auto object-contain self-start"
+            priority
           />
-          <div>
-            <div className="text-sm font-bold text-[#323338]">VIMI WORKSPACE</div>
-            <div className="text-[11px] text-[#676879]">Password Recovery</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#0073ea]">
+            Password Recovery
           </div>
         </div>
 

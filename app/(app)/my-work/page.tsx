@@ -94,7 +94,8 @@ export default function MyWorkPage() {
   const [profileDesignation, setProfileDesignation] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
-  const isAdmin = currentUser?.role === "admin";
+  const isAdmin =
+    currentUser?.role === "admin" || currentUser?.role === "super_admin";
   const uid = currentUser?.id ?? "";
 
   const myTasks = useMemo(() => {

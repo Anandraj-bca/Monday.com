@@ -64,7 +64,8 @@ export function BoardTable({
     deleteGroup,
     uploadAttachment,
   } = useWorkspaceStore();
-  const isAdmin = currentUser?.role === "admin";
+  const isAdmin =
+    currentUser?.role === "admin" || currentUser?.role === "super_admin";
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);

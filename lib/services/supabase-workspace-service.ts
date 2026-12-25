@@ -46,8 +46,10 @@ function pickColor(seed: string): string {
   return AVATAR_PALETTE[sum % AVATAR_PALETTE.length];
 }
 
-function normalizeRole(role: unknown): "admin" | "employee" {
-  return role === "admin" ? "admin" : "employee";
+function normalizeRole(role: unknown): "super_admin" | "admin" | "employee" {
+  if (role === "super_admin") return "super_admin";
+  if (role === "admin") return "admin";
+  return "employee";
 }
 
 function normalizeAccountStatus(row: Record<string, unknown>): AccountStatus {
@@ -179,7 +181,8 @@ export async function fetchSupabaseWorkspaceState(): Promise<WorkspaceState> {
   );
 
   const currentProfile = allProfiles.find((p) => p.id === user.id) ?? null;
-  const isAdmin = currentProfile?.role === "admin";
+  const isAdmin =
+    currentProfile?.role === "admin" || currentProfile?.role === "super_admin";
 
   const profiles = isAdmin
     ? allProfiles
