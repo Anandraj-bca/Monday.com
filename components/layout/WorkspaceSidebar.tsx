@@ -186,8 +186,8 @@ export function WorkspaceSidebar({
             onClick={onCloseMobile}
             className={navLinkClass(pathname.startsWith("/meetings"))}
           >
-            <Mic className="h-4 w-4 text-[#676879] shrink-0" />
-            <span>Meeting Recordings</span>
+            <Mic className="h-4 w-4 text-[#0073ea] shrink-0" />
+            <span>Meeting Intelligence</span>
           </Link>
           {isAdmin && (
             <Link
