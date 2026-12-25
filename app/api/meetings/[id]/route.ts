@@ -2,6 +2,22 @@ import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSuperAdminRole, requireAuthenticatedProfile } from "@/lib/services/rbac-server";
 import { canUserAccessMeeting } from "@/lib/services/meeting-access";
+import { findMeetingBySlugOrId, getMeetingSlug, isUuid } from "@/lib/utils/slugs";
+
+async function resolveMeetingId(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  idOrSlug: string,
+): Promise<{ id: string; slug: string } | null> {
+  const { data: allMeetings } = await admin
+    .from("meetings")
+    .select("id, title");
+  const rows = (allMeetings ?? []) as Array<{ id: string; title: string }>;
+  const matched = isUuid(idOrSlug)
+    ? rows.find((m) => m.id === idOrSlug)
+    : findMeetingBySlugOrId(rows, idOrSlug);
+  if (!matched) return null;
+  return { id: matched.id, slug: getMeetingSlug(matched, rows) };
+}
 
 export async function GET(
   _request: Request,
@@ -12,8 +28,13 @@ export async function GET(
     return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
   }
 
-  const { id } = await context.params;
+  const { id: idOrSlug } = await context.params;
   const admin = createSupabaseAdminClient();
+  const resolved = await resolveMeetingId(admin, idOrSlug);
+  if (!resolved) {
+    return NextResponse.json({ error: "Meeting not found" }, { status: 404 });
+  }
+  const id = resolved.id;
 
   const [
     meetingRes,
@@ -71,6 +92,7 @@ export async function GET(
 
   return NextResponse.json({
     ok: true,
+    slug: resolved.slug,
     meeting: meetingRes.data,
     participants: participantsRes.data ?? [],
     recordings: (recordingsRes.data ?? []).map((r) => ({
@@ -98,8 +120,13 @@ export async function DELETE(
     return NextResponse.json({ error: auth.error, code: auth.code }, { status: auth.status });
   }
 
-  const { id } = await context.params;
+  const { id: idOrSlug } = await context.params;
   const admin = createSupabaseAdminClient();
+  const resolved = await resolveMeetingId(admin, idOrSlug);
+  if (!resolved) {
+    return NextResponse.json({ error: "Meeting not found" }, { status: 404 });
+  }
+  const id = resolved.id;
   const { data: meeting } = await admin
     .from("meetings")
     .select("id, created_by, title")

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { formatShortDate } from "@/lib/utils/dates";
 
 interface DetailData {
+  slug?: string;
   meeting: {
     id: string;
     title: string;
@@ -88,6 +89,9 @@ export default function MeetingDetailPage() {
       return;
     }
     setData(body);
+    if (body.slug && params.id !== body.slug) {
+      window.history.replaceState(null, "", `/meetings/${body.slug}`);
+    }
   }, [params.id]);
 
   useEffect(() => {
@@ -98,7 +102,8 @@ export default function MeetingDetailPage() {
   const handleProcess = async () => {
     setProcessing(true);
     try {
-      const res = await fetch(`/api/meetings/${params.id}/process`, { method: "POST" });
+      const targetId = data?.meeting.id ?? params.id;
+      const res = await fetch(`/api/meetings/${targetId}/process`, { method: "POST" });
       const body = (await res.json()) as { error?: string };
       if (!res.ok) {
         toast({ title: "Processing failed", description: body.error, variant: "error" });
@@ -114,7 +119,8 @@ export default function MeetingDetailPage() {
   const handleReview = async (itemId: string, action: "approve" | "reject") => {
     const primaryBoard = state?.boards[0];
     const primaryGroup = state?.groups.find((g) => g.boardId === primaryBoard?.id);
-    const res = await fetch(`/api/meetings/${params.id}/action-items/${itemId}/review`, {
+    const targetId = data?.meeting.id ?? params.id;
+    const res = await fetch(`/api/meetings/${targetId}/action-items/${itemId}/review`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

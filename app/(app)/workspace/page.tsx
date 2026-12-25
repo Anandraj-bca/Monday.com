@@ -23,6 +23,7 @@ import {
   isTaskDueToday,
   isTaskOverdue,
 } from "@/lib/utils/dates";
+import { getBoardHref, getBoardHrefById } from "@/lib/utils/slugs";
 
 export default function WorkspaceHomePage() {
   const { state, currentUser, createTask } = useWorkspaceStore();
@@ -103,7 +104,7 @@ export default function WorkspaceHomePage() {
           </p>
         </div>
         {state.boards[0] && (
-          <Link href={`/boards/${state.boards[0].id}`}>
+          <Link href={getBoardHref(state.boards[0], state.boards)}>
             <Button variant="primary">
               Open Primary Board
               <ArrowRight className="h-3.5 w-3.5" />
@@ -215,7 +216,7 @@ export default function WorkspaceHomePage() {
                 return (
                   <Link
                     key={task.id}
-                    href={`/boards/${task.boardId}?task=${task.id}`}
+                    href={getBoardHrefById(task.boardId, state.boards, task.id, state.tasks)}
                     className="flex items-center justify-between gap-3 py-2.5 px-2 rounded hover:bg-[#f5f6f8]"
                   >
                     <div className="min-w-0">
@@ -254,7 +255,7 @@ export default function WorkspaceHomePage() {
               return (
                 <Link
                   key={board.id}
-                  href={`/boards/${board.id}`}
+                  href={getBoardHref(board, state.boards)}
                   className="flex items-center justify-between rounded-md border border-[#e6e9ef] px-3 py-2.5 hover:border-[#0073ea] hover:bg-[#eef5ff]/40 transition-colors"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">

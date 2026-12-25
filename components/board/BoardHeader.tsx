@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { STATUS_MAP } from "@/config/statuses";
 import type { Board, BoardViewMode, TaskStatus } from "@/types/domain";
 import { formatRelativeTimestamp } from "@/lib/utils/dates";
+import { getBoardHref } from "@/lib/utils/slugs";
 
 export function BoardHeader({
   board,
@@ -529,9 +530,14 @@ export function BoardHeader({
         title="Delete Board"
         message={`Delete "${board.name}" and all its groups and tasks?`}
         onConfirm={async () => {
-          const fallback = state?.boards.find((b) => b.id !== board.id);
+          const remainingBoards = (state?.boards ?? []).filter(
+            (b) => b.id !== board.id,
+          );
+          const fallback = remainingBoards[0];
           await deleteBoard(board.id);
-          router.push(fallback ? `/boards/${fallback.id}` : "/workspace");
+          router.push(
+            fallback ? getBoardHref(fallback, remainingBoards) : "/workspace",
+          );
         }}
       />
     </div>

@@ -20,6 +20,7 @@ import { VimiWordmark } from "@/components/common/VimiLogo";
 import { Avatar } from "@/components/ui/avatar";
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
 import { formatRelativeTimestamp } from "@/lib/utils/dates";
+import { getBoardHref, getBoardHrefById } from "@/lib/utils/slugs";
 
 export function GlobalHeader({
   onOpenSearch,
@@ -172,7 +173,12 @@ export function GlobalHeader({
                         void markNotificationRead({ id: n.id });
                         if (n.boardId) {
                           router.push(
-                            `/boards/${n.boardId}${n.taskId ? `?task=${n.taskId}` : ""}`,
+                            getBoardHrefById(
+                              n.boardId,
+                              state?.boards ?? [],
+                              n.taskId,
+                              state?.tasks ?? [],
+                            ),
                           );
                         }
                         setOpenMenu(null);
@@ -242,7 +248,14 @@ export function GlobalHeader({
                         type="button"
                         onClick={() => {
                           if (task) {
-                            router.push(`/boards/${task.boardId}?task=${task.id}`);
+                            router.push(
+                              getBoardHrefById(
+                                task.boardId,
+                                state?.boards ?? [],
+                                task.id,
+                                state?.tasks ?? [],
+                              ),
+                            );
                           }
                           setOpenMenu(null);
                         }}
@@ -357,7 +370,12 @@ export function GlobalHeader({
                   ? [{ label: "Admin Control Panel", href: "/admin" }]
                   : []),
                 { label: "Workspace Home", href: "/workspace" },
-                { label: "Main Board", href: `/boards/${state?.boards[0]?.id ?? ""}` },
+                {
+                  label: "Main Board",
+                  href: state?.boards[0]
+                    ? getBoardHref(state.boards[0], state.boards)
+                    : "/workspace",
+                },
                 { label: "Dashboard & Reporting", href: "/dashboard" },
                 { label: "My Work", href: "/my-work" },
                 ...(isAdmin

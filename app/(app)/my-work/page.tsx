@@ -25,6 +25,7 @@ import {
   isTaskDueToday,
   isTaskOverdue,
 } from "@/lib/utils/dates";
+import { getBoardHref } from "@/lib/utils/slugs";
 import type {
   DailyCheckinStatus,
   TaskPriority,
@@ -392,7 +393,7 @@ export default function MyWorkPage() {
                         <div className="text-[11px] text-[#676879]">
                           {board ? (
                             <Link
-                              href={`/boards/${board.id}`}
+                              href={getBoardHref(board, state.boards)}
                               className="hover:text-[#0073ea] hover:underline"
                             >
                               {board.name}

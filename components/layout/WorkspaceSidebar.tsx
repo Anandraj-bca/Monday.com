@@ -26,6 +26,7 @@ import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { VimiLogoMark } from "@/components/common/VimiLogo";
 import { cn } from "@/lib/utils/cn";
+import { getBoardHref, getBoardSlug } from "@/lib/utils/slugs";
 
 export function WorkspaceSidebar({
   collapsed,
@@ -224,7 +225,12 @@ export function WorkspaceSidebar({
 
           <div className="space-y-0.5">
             {boards.map((board) => {
-              const isActive = pathname === `/boards/${board.id}`;
+              const boardHref = getBoardHref(board, state?.boards ?? boards);
+              const boardSlug = getBoardSlug(board, state?.boards ?? boards);
+              const isActive =
+                pathname === boardHref ||
+                pathname === `/boards/${board.id}` ||
+                pathname === `/boards/${boardSlug}`;
               return (
                 <div
                   key={board.id}
@@ -250,7 +256,7 @@ export function WorkspaceSidebar({
                   ) : (
                     <>
                       <Link
-                        href={`/boards/${board.id}`}
+                        href={boardHref}
                         onClick={onCloseMobile}
                         className="flex flex-1 items-center gap-2.5 min-w-0"
                       >
@@ -358,10 +364,25 @@ export function WorkspaceSidebar({
         message="This will permanently delete this board, its groups, and all tasks inside it."
         onConfirm={async () => {
           if (!deleteTargetId) return;
-          const remaining = state?.boards.find((b) => b.id !== deleteTargetId);
+          const allBoards = state?.boards ?? [];
+          const targetBoard = allBoards.find((b) => b.id === deleteTargetId);
+          const remaining = allBoards.find((b) => b.id !== deleteTargetId);
           await deleteBoard(deleteTargetId);
-          if (pathname === `/boards/${deleteTargetId}`) {
-            router.push(remaining ? `/boards/${remaining.id}` : "/workspace");
+          const deletedHref = targetBoard
+            ? getBoardHref(targetBoard, allBoards)
+            : null;
+          if (
+            pathname === `/boards/${deleteTargetId}` ||
+            (deletedHref && pathname === deletedHref)
+          ) {
+            router.push(
+              remaining
+                ? getBoardHref(
+                    remaining,
+                    allBoards.filter((b) => b.id !== deleteTargetId),
+                  )
+                : "/workspace",
+            );
           }
         }}
       />

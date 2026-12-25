@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
 import { LoadingWorkspaceSkeleton } from "@/components/common/States";
+import { getBoardHref } from "@/lib/utils/slugs";
 
 export default function BoardsIndexPage() {
   const { state } = useWorkspaceStore();
@@ -12,7 +13,7 @@ export default function BoardsIndexPage() {
   useEffect(() => {
     if (!state) return;
     if (state.boards[0]) {
-      router.replace(`/boards/${state.boards[0].id}`);
+      router.replace(getBoardHref(state.boards[0], state.boards));
     } else {
       router.replace("/workspace");
     }

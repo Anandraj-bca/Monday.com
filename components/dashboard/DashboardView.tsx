@@ -21,6 +21,7 @@ import {
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
 import { useToast } from "@/hooks/useToast";
 import { computeDashboardMetrics } from "@/lib/services/dashboard-service";
+import { getBoardHrefById } from "@/lib/utils/slugs";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { Modal } from "@/components/ui/modal";
@@ -160,7 +161,7 @@ export function DashboardView() {
             {metrics.overdueTasks.map((t) => (
               <Link
                 key={t.id}
-                href={`/boards/${t.boardId}?task=${t.id}`}
+                href={getBoardHrefById(t.boardId, state?.boards ?? [], t.id, state?.tasks ?? [])}
                 className="flex items-center justify-between rounded-md border border-[#e6e9ef] px-3 py-2 text-xs hover:border-[#df2f4a]"
               >
                 <span className="font-medium text-[#323338] truncate">
@@ -183,7 +184,7 @@ export function DashboardView() {
             {metrics.upcomingDeadlines.slice(0, 6).map((t) => (
               <Link
                 key={t.id}
-                href={`/boards/${t.boardId}?task=${t.id}`}
+                href={getBoardHrefById(t.boardId, state?.boards ?? [], t.id, state?.tasks ?? [])}
                 className="flex items-center justify-between rounded-md border border-[#e6e9ef] px-3 py-2 text-xs hover:border-[#0073ea]"
               >
                 <span className="font-medium text-[#323338] truncate">

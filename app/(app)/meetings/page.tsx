@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { InPersonRecorderModal } from "@/components/meetings/InPersonRecorderModal";
 import { UploadRecordingModal } from "@/components/meetings/UploadRecordingModal";
 import { formatShortDate } from "@/lib/utils/dates";
+import { getMeetingSlug } from "@/lib/utils/slugs";
 import type { MeetingIntegrationStatus } from "@/types/meetings";
 
 type TabId =
@@ -305,7 +306,7 @@ export default function MeetingIntelligencePage() {
                   {meetings.slice(0, 6).map((m) => (
                     <Link
                       key={m.id}
-                      href={`/meetings/${m.id}`}
+                      href={`/meetings/${getMeetingSlug(m, meetings)}`}
                       className="py-3 flex flex-wrap items-center justify-between gap-2 hover:bg-[#f8f9fc] px-2 -mx-2 rounded"
                     >
                       <div>
@@ -350,7 +351,7 @@ export default function MeetingIntelligencePage() {
                     meetings.map((m) => (
                       <tr key={m.id} className="hover:bg-[#f8f9fc]">
                         <td className="px-4 py-3 font-semibold text-[#0073ea]">
-                          <Link href={`/meetings/${m.id}`} className="hover:underline">
+                          <Link href={`/meetings/${getMeetingSlug(m, meetings)}`} className="hover:underline">
                             {m.title}
                           </Link>
                         </td>
@@ -392,7 +393,7 @@ export default function MeetingIntelligencePage() {
                 .map((m) => (
                   <div key={m.id} className="rounded-[10px] border border-[#d0d4e4] bg-white p-5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <Link href={`/meetings/${m.id}`} className="text-sm font-semibold text-[#0073ea] hover:underline">
+                      <Link href={`/meetings/${getMeetingSlug(m, meetings)}`} className="text-sm font-semibold text-[#0073ea] hover:underline">
                         {m.title}
                       </Link>
                       <span className="text-[11px] text-[#676879]">{formatShortDate(m.created_at)}</span>
@@ -416,7 +417,7 @@ export default function MeetingIntelligencePage() {
               {meetings.map((m) => (
                 <Link
                   key={m.id}
-                  href={`/meetings/${m.id}`}
+                  href={`/meetings/${getMeetingSlug(m, meetings)}`}
                   className="py-2.5 flex items-center justify-between text-xs hover:text-[#0073ea]"
                 >
                   <span className="font-medium">{m.title}</span>
@@ -510,7 +511,13 @@ export default function MeetingIntelligencePage() {
                     <td className="px-4 py-2.5 font-medium text-[#323338]">{p.display_name}</td>
                     <td className="px-4 py-2.5 text-[#676879]">{p.email || "—"}</td>
                     <td className="px-4 py-2.5">
-                      <Link href={`/meetings/${p.meetingId}`} className="text-[#0073ea] hover:underline">
+                      <Link
+                        href={`/meetings/${getMeetingSlug(
+                          { id: p.meetingId, title: p.meetingTitle },
+                          meetings,
+                        )}`}
+                        className="text-[#0073ea] hover:underline"
+                      >
                         {p.meetingTitle}
                       </Link>
                     </td>
@@ -629,13 +636,27 @@ export default function MeetingIntelligencePage() {
         open={recorderOpen}
         onClose={() => setRecorderOpen(false)}
         boardId={state?.boards[0]?.id ?? null}
-        onCompleted={(id) => router.push(`/meetings/${id}`)}
+        onCompleted={(id) => {
+          const matched = meetings.find((m) => m.id === id);
+          router.push(
+            matched
+              ? `/meetings/${getMeetingSlug(matched, meetings)}`
+              : `/meetings/${id}`,
+          );
+        }}
       />
       <UploadRecordingModal
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
         boardId={state?.boards[0]?.id ?? null}
-        onCompleted={(id) => router.push(`/meetings/${id}`)}
+        onCompleted={(id) => {
+          const matched = meetings.find((m) => m.id === id);
+          router.push(
+            matched
+              ? `/meetings/${getMeetingSlug(matched, meetings)}`
+              : `/meetings/${id}`,
+          );
+        }}
       />
     </div>
   );

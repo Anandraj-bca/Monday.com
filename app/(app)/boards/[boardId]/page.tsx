@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { LayoutList } from "lucide-react";
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
@@ -18,6 +18,11 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/States";
 import { filterAndSortTasks } from "@/lib/services/dashboard-service";
 import {
+  findBoardBySlugOrId,
+  findTaskBySlugOrId,
+  getBoardHref,
+} from "@/lib/utils/slugs";
+import {
   GROUP_COLORS,
   PRIORITY_MAP,
   STATUS_MAP,
@@ -32,9 +37,8 @@ function BoardPageContent() {
   const { state, updateBoard, updateGroup, createGroup } = useWorkspaceStore();
   const { toast } = useToast();
 
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(
-    searchParams.get("task"),
-  );
+  const taskParam = searchParams.get("task");
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -52,19 +56,62 @@ function BoardPageContent() {
     groupBy: "group",
   });
 
-  const board = state?.boards.find((b) => b.id === params.boardId);
+  const board = useMemo(
+    () => findBoardBySlugOrId(state?.boards ?? [], params.boardId),
+    [state?.boards, params.boardId],
+  );
+  const resolvedBoardId = board?.id ?? null;
+
   const boardGroups = useMemo(
     () =>
       (state?.groups ?? [])
-        .filter((g) => g.boardId === params.boardId)
+        .filter((g) => g.boardId === resolvedBoardId)
         .sort((a, b) => a.position - b.position),
-    [state?.groups, params.boardId],
+    [state?.groups, resolvedBoardId],
   );
 
   const boardTasks = useMemo(
-    () => (state?.tasks ?? []).filter((t) => t.boardId === params.boardId),
-    [state?.tasks, params.boardId],
+    () => (state?.tasks ?? []).filter((t) => t.boardId === resolvedBoardId),
+    [state?.tasks, resolvedBoardId],
   );
+
+  // Resolve ?task=<slug-or-id> whenever URL query param changes
+  useEffect(() => {
+    if (!taskParam || !board) return;
+    const matched = findTaskBySlugOrId(boardTasks, taskParam);
+    if (!matched) return;
+    const timer = setTimeout(() => {
+      setSelectedTaskId(matched.id);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [taskParam, board, boardTasks]);
+
+  // Canonicalize legacy UUID URLs in the address bar to clean readable slugs
+  useEffect(() => {
+    if (!state || !board) return;
+    const matchedTask = taskParam
+      ? findTaskBySlugOrId(boardTasks, taskParam) ?? null
+      : null;
+    const canonical = getBoardHref(board, state.boards, matchedTask, state.tasks);
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (current !== canonical) {
+      window.history.replaceState(null, "", canonical);
+    }
+  }, [state, board, boardTasks, taskParam]);
+
+  const handleSelectTask = (taskId: string) => {
+    setSelectedTaskId(taskId);
+    if (!state || !board) return;
+    const task = boardTasks.find((t) => t.id === taskId) ?? null;
+    const nextUrl = getBoardHref(board, state.boards, task, state.tasks);
+    window.history.replaceState(null, "", nextUrl);
+  };
+
+  const handleCloseTaskDrawer = () => {
+    setSelectedTaskId(null);
+    if (!state || !board) return;
+    window.history.replaceState(null, "", getBoardHref(board, state.boards));
+  };
 
   const filteredTasks = useMemo(
     () => filterAndSortTasks(boardTasks, filters),
@@ -210,7 +257,7 @@ function BoardPageContent() {
           defaultGroupId={boardGroups[0]?.id ?? ""}
           tasks={filteredTasks}
           profiles={state.profiles}
-          onSelectTask={(id) => setSelectedTaskId(id)}
+          onSelectTask={handleSelectTask}
         />
       ) : (
         <BoardTable
@@ -219,13 +266,13 @@ function BoardPageContent() {
           allBoardGroups={boardGroups}
           visibleColumns={board.visibleColumns}
           profiles={state.profiles}
-          onSelectTask={(id) => setSelectedTaskId(id)}
+          onSelectTask={handleSelectTask}
         />
       )}
 
       <TaskDetailDrawer
         task={activeTask}
-        onClose={() => setSelectedTaskId(null)}
+        onClose={handleCloseTaskDrawer}
       />
 
       <NewTaskModal

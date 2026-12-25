@@ -13,6 +13,7 @@ import {
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
 import { STATUS_MAP } from "@/config/statuses";
 import { Avatar } from "@/components/ui/avatar";
+import { getBoardHref, getBoardHrefById } from "@/lib/utils/slugs";
 
 export function GlobalSearchModal({
   open,
@@ -106,7 +107,7 @@ export function GlobalSearchModal({
                     key={board.id}
                     type="button"
                     onClick={() => {
-                      router.push(`/boards/${board.id}`);
+                      router.push(getBoardHref(board, state?.boards ?? []));
                       onClose();
                     }}
                     className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] hover:bg-[#eef5ff] cursor-pointer"
@@ -132,7 +133,14 @@ export function GlobalSearchModal({
                       key={task.id}
                       type="button"
                       onClick={() => {
-                        router.push(`/boards/${task.boardId}?task=${task.id}`);
+                        router.push(
+                          getBoardHrefById(
+                            task.boardId,
+                            state?.boards ?? [],
+                            task.id,
+                            state?.tasks ?? [],
+                          ),
+                        );
                         onClose();
                       }}
                       className="flex w-full items-center justify-between gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] hover:bg-[#eef5ff] cursor-pointer"

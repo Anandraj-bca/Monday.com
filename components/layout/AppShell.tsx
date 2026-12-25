@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { LoadingWorkspaceSkeleton } from "@/components/common/States";
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
 import { GROUP_COLORS } from "@/config/statuses";
+import { findBoardBySlugOrId, getBoardHref } from "@/lib/utils/slugs";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { state, loading, createBoard } = useWorkspaceStore();
@@ -32,8 +33,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [newBoardColor, setNewBoardColor] = useState("#0073ea");
   const [activeInfoModal, setActiveInfoModal] = useState<"help" | null>(null);
 
-  const activeBoardId = pathname.startsWith("/boards/")
+  const routeBoardSegment = pathname.startsWith("/boards/")
     ? pathname.split("/")[2]
+    : null;
+  const activeBoardId = routeBoardSegment
+    ? (findBoardBySlugOrId(state?.boards ?? [], routeBoardSegment)?.id ??
+        state?.boards[0]?.id)
     : state?.boards[0]?.id;
 
   if (loading && !state) {
@@ -49,7 +54,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
     setNewBoardName("");
     setNewBoardOpen(false);
-    if (id) router.push(`/boards/${id}`);
+    if (id) {
+      const created = state?.boards.find((b) => b.id === id);
+      if (created && state) {
+        router.push(getBoardHref(created, state.boards));
+      } else {
+        const nextBoards = [
+          ...(state?.boards ?? []),
+          { id, name: newBoardName.trim() },
+        ];
+        router.push(getBoardHref({ id, name: newBoardName.trim() }, nextBoards));
+      }
+    }
   };
 
   return (
