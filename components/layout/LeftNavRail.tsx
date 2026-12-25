@@ -5,18 +5,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   AudioLines,
-  Bot,
+  BookOpen,
+  CalendarCheck2,
+  Cpu,
   HeartPulse,
   LayoutGrid,
   MoreHorizontal,
-  Sparkles,
-  Workflow,
-  Star,
-  CalendarCheck2,
-  Wand2,
-  BookOpen,
-  Cpu,
   SlidersHorizontal,
+  Sparkles,
+  Star,
+  Wand2,
+  Workflow,
 } from "lucide-react";
 import { GLOBAL_NAV_ITEMS, MORE_MENU_ITEMS } from "@/config/navigation";
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
@@ -25,7 +24,6 @@ import { cn } from "@/lib/utils/cn";
 const ICON_MAP = {
   workspace: LayoutGrid,
   sidekick: Sparkles,
-  agents: Bot,
   vibe: HeartPulse,
   workflows: Workflow,
   notetaker: AudioLines,
@@ -41,15 +39,7 @@ const MORE_ICONS: Record<string, React.ReactNode> = {
   customize: <SlidersHorizontal className="h-3.5 w-3.5 text-[#676879]" />,
 };
 
-export function LeftNavRail({
-  onOpenAgents,
-  onOpenVibe,
-  onOpenWorkflows,
-}: {
-  onOpenAgents: () => void;
-  onOpenVibe: () => void;
-  onOpenWorkflows: () => void;
-}) {
+export function LeftNavRail() {
   const pathname = usePathname();
   const { setAiPanelOpen, isAiPanelOpen } = useWorkspaceStore();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -68,12 +58,19 @@ export function LeftNavRail({
             pathname.startsWith("/dashboard") ||
             pathname.startsWith("/my-work") ||
             pathname.startsWith("/team") ||
+            pathname.startsWith("/admin") ||
+            pathname.startsWith("/super-admin") ||
             pathname.startsWith("/knowledge"));
         const isNotetakerActive =
           item.id === "notetaker" && pathname.startsWith("/meetings");
+        const isVibeActive = item.id === "vibe" && pathname.startsWith("/vibe");
+        const isWorkflowsActive =
+          item.id === "workflows" && pathname.startsWith("/workflows");
         const isActive =
           isWorkspaceActive ||
           isNotetakerActive ||
+          isVibeActive ||
+          isWorkflowsActive ||
           (item.id === "sidekick" && isAiPanelOpen) ||
           (item.id === "more" && moreOpen);
 
@@ -104,15 +101,6 @@ export function LeftNavRail({
           if (item.id === "sidekick") {
             setMoreOpen(false);
             setAiPanelOpen(!isAiPanelOpen);
-          } else if (item.id === "agents") {
-            setMoreOpen(false);
-            onOpenAgents();
-          } else if (item.id === "vibe") {
-            setMoreOpen(false);
-            onOpenVibe();
-          } else if (item.id === "workflows") {
-            setMoreOpen(false);
-            onOpenWorkflows();
           } else if (item.id === "more") {
             setMoreOpen((prev) => !prev);
           }
@@ -133,7 +121,7 @@ export function LeftNavRail({
         );
       })}
 
-      {/* Floating More Menu Popover matching Reference Screenshot 3 */}
+      {/* Floating More Menu Popover */}
       {moreOpen && (
         <>
           <div
