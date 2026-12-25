@@ -10,11 +10,13 @@ export function OwnerCell({
   ownerId,
   assigneeIds,
   profiles,
+  readOnly = false,
   onChangeOwner,
 }: {
   ownerId: string | null;
   assigneeIds: string[];
   profiles: EmployeeProfile[];
+  readOnly?: boolean;
   onChangeOwner: (nextOwnerId: string | null, nextAssignees: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -27,6 +29,7 @@ export function OwnerCell({
     .filter((p): p is EmployeeProfile => Boolean(p));
 
   const toggleMember = (memberId: string) => {
+    if (readOnly) return;
     const exists = selectedIds.includes(memberId);
     const nextAssignees = exists
       ? selectedIds.filter((id) => id !== memberId)
@@ -39,8 +42,13 @@ export function OwnerCell({
     <div className="relative flex h-full w-full items-center justify-center">
       <button
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
-        className="flex h-full w-full items-center justify-center hover:bg-[#f5f6f8] cursor-pointer"
+        disabled={readOnly}
+        onClick={() => {
+          if (!readOnly) setOpen((prev) => !prev);
+        }}
+        className={`flex h-full w-full items-center justify-center ${
+          readOnly ? "cursor-default" : "hover:bg-[#f5f6f8] cursor-pointer"
+        }`}
         title={
           selectedProfiles.length > 0
             ? selectedProfiles.map((p) => p.fullName).join(", ")

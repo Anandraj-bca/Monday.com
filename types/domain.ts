@@ -1,4 +1,20 @@
-export type UserRole = "admin" | "manager" | "member";
+export type UserRole = "admin" | "employee";
+
+export type AccountStatus = "invited" | "active" | "inactive" | "suspended";
+
+export type InvitationStatus = "pending" | "accepted" | "revoked" | "expired";
+
+export type TaskApprovalStatus =
+  | "none"
+  | "pending_review"
+  | "approved"
+  | "changes_requested";
+
+export type DailyCheckinStatus =
+  | "working"
+  | "no_work"
+  | "blocked"
+  | "on_leave";
 
 export type TaskStatus =
   | "not_started"
@@ -34,6 +50,21 @@ export interface Workspace {
   createdAt: string;
 }
 
+export interface WorkspaceSettings {
+  workspaceId: string;
+  maxActiveAdmins: number;
+  checkinDeadlineTime: string;
+  workingDays: number[];
+  timezone: string;
+}
+
+export interface Department {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description: string;
+}
+
 export interface EmployeeProfile {
   id: string;
   fullName: string;
@@ -41,9 +72,12 @@ export interface EmployeeProfile {
   avatarUrl: string | null;
   avatarColor: string;
   department: string;
+  departmentId: string | null;
   designation: string;
   role: UserRole;
+  accountStatus: AccountStatus;
   isActive: boolean;
+  joinedAt: string;
   createdAt: string;
 }
 
@@ -55,8 +89,12 @@ export interface TeamInvitation {
   department: string;
   designation: string;
   role: UserRole;
-  status: "pending" | "accepted" | "revoked";
+  status: InvitationStatus;
   invitedBy: string;
+  token: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+  revokedAt: string | null;
   createdAt: string;
 }
 
@@ -109,6 +147,7 @@ export interface TaskActivity {
   taskId: string | null;
   actorId: string;
   action: string;
+  entityType: string;
   fieldName: string | null;
   oldValue: string | null;
   newValue: string | null;
@@ -127,11 +166,40 @@ export interface TaskItem {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string | null;
+  completedAt: string | null;
+  completedBy: string | null;
+  approvalStatus: TaskApprovalStatus;
+  approvedAt: string | null;
+  approvedBy: string | null;
+  approvalNote: string;
+  isEmployeeCreated: boolean;
   position: number;
   createdBy: string;
   updatedBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface DailyCheckin {
+  id: string;
+  workspaceId: string;
+  employeeId: string;
+  checkinDate: string;
+  status: DailyCheckinStatus;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LeaveRecord {
+  id: string;
+  workspaceId: string;
+  employeeId: string;
+  leaveDate: string;
+  reason: string;
+  status: "approved" | "revoked";
+  approvedBy: string | null;
+  createdAt: string;
 }
 
 export interface BoardAutomation {
@@ -210,6 +278,8 @@ export interface KnowledgeFile {
 
 export interface WorkspaceState {
   workspace: Workspace;
+  settings: WorkspaceSettings;
+  departments: Department[];
   profiles: EmployeeProfile[];
   invitations: TeamInvitation[];
   boards: Board[];
@@ -218,13 +288,15 @@ export interface WorkspaceState {
   attachments: TaskAttachment[];
   comments: TaskComment[];
   activities: TaskActivity[];
+  checkins: DailyCheckin[];
+  leaveRecords: LeaveRecord[];
   automations: BoardAutomation[];
   notifications: AppNotification[];
   widgets: DashboardWidget[];
   meetings: MeetingRecording[];
   knowledgeFiles: KnowledgeFile[];
   currentUserId: string;
-  persistenceMode: "supabase" | "local-store";
+  persistenceMode: "supabase";
 }
 
 export type SortField =

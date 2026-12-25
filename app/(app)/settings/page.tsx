@@ -8,7 +8,7 @@ interface HealthResponse {
   ok: boolean;
   product: string;
   organization: string;
-  persistenceMode: "supabase" | "local-store";
+  persistenceMode: "supabase";
   supabaseConfigured: boolean;
   serviceRoleConfigured: boolean;
   ai: AiConfigurationStatus;
@@ -53,9 +53,9 @@ export default function SettingsPage() {
               Connected
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#eef5ff] px-2.5 py-0.5 text-xs font-semibold text-[#0060b9]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#fff4e5] px-2.5 py-0.5 text-xs font-semibold text-[#a86200]">
               <AlertCircle className="h-3.5 w-3.5" />
-              Local Workspace Persistence Mode
+              Supabase Configuration Required
             </span>
           )}
         </div>
@@ -63,7 +63,7 @@ export default function SettingsPage() {
         <p className="text-xs text-[#676879] leading-relaxed">
           {health?.supabaseConfigured
             ? "Connected to Supabase. Auth route protection, PostgreSQL persistence, Row Level Security, Realtime subscriptions, and Storage buckets are active."
-            : "Supabase environment variables are not set yet, so changes persist locally in .vimi-data/workspace.json via /api/workspace-state. Add your Supabase keys to .env.local and run supabase/migrations/202612250001_initial_vimi_workspace.sql to switch seamlessly to Supabase."}
+            : "Supabase environment variables are missing. Configure Supabase credentials and apply both migrations (202612250001 and 202612250002) before operating Vimi Workspace."}
         </p>
 
         <div className="rounded-md border border-[#e6e9ef] bg-[#fafbfc] p-3 font-mono text-[11px] text-[#323338] space-y-1">

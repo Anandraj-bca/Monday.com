@@ -56,6 +56,7 @@ export function BoardTable({
 }) {
   const {
     state,
+    currentUser,
     createTask,
     updateTask,
     deleteTask,
@@ -63,6 +64,7 @@ export function BoardTable({
     deleteGroup,
     uploadAttachment,
   } = useWorkspaceStore();
+  const isAdmin = currentUser?.role === "admin";
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
@@ -147,13 +149,15 @@ export function BoardTable({
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              onClick={() => void handleBulkDelete()}
-              className="rounded bg-[#df2f4a] px-2.5 py-1 font-medium text-white hover:bg-[#c5243d] cursor-pointer"
-            >
-              Delete selected
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => void handleBulkDelete()}
+                className="rounded bg-[#df2f4a] px-2.5 py-1 font-medium text-white hover:bg-[#c5243d] cursor-pointer"
+              >
+                Delete selected
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSelectedIds([])}
@@ -313,7 +317,7 @@ export function BoardTable({
                               ))}
                             </div>
                           </div>
-                          {allBoardGroups.length > 1 && (
+                          {isAdmin && allBoardGroups.length > 1 && (
                             <button
                               type="button"
                               onClick={() => {
@@ -527,17 +531,21 @@ export function BoardTable({
                                           → {g.title}
                                         </button>
                                       ))}
-                                    <div className="my-1 border-t border-[#e6e9ef]" />
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        void deleteTask(task.id);
-                                        setRowMenuId(null);
-                                      }}
-                                      className="block w-full px-3 py-1.5 text-left text-xs text-[#df2f4a] hover:bg-[#fff0f2] cursor-pointer"
-                                    >
-                                      Delete task
-                                    </button>
+                                    {isAdmin && (
+                                      <>
+                                        <div className="my-1 border-t border-[#e6e9ef]" />
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            void deleteTask(task.id);
+                                            setRowMenuId(null);
+                                          }}
+                                          className="block w-full px-3 py-1.5 text-left text-xs text-[#df2f4a] hover:bg-[#fff0f2] cursor-pointer"
+                                        >
+                                          Delete task
+                                        </button>
+                                      </>
+                                    )}
                                   </div>
                                 </>
                               )}
@@ -568,6 +576,7 @@ export function BoardTable({
                               ownerId={task.ownerId}
                               assigneeIds={task.assigneeIds}
                               profiles={profiles}
+                              readOnly={!isAdmin}
                               onChangeOwner={(ownerId, assigneeIds) =>
                                 void updateTask({
                                   id: task.id,
@@ -695,6 +704,9 @@ export function BoardTable({
                             boardId,
                             groupId: group.id,
                             title: draft,
+                            ownerId: !isAdmin && currentUser ? currentUser.id : undefined,
+                            assigneeIds:
+                              !isAdmin && currentUser ? [currentUser.id] : undefined,
                             status:
                               group.title.toLowerCase() === "completed"
                                 ? "done"

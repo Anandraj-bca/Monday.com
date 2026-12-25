@@ -16,6 +16,7 @@ import {
   Pencil,
   Plus,
   Search,
+  ShieldCheck,
   Star,
   Table2,
   Trash2,
@@ -38,7 +39,8 @@ export function WorkspaceSidebar({
   onCloseMobile: () => void;
   onOpenNewBoard: () => void;
 }) {
-  const { state, updateBoard, deleteBoard } = useWorkspaceStore();
+  const { state, currentUser, updateBoard, deleteBoard } = useWorkspaceStore();
+  const isAdmin = currentUser?.role === "admin";
   const pathname = usePathname();
   const router = useRouter();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -115,15 +117,17 @@ export function WorkspaceSidebar({
           </span>
           <ChevronDown className="h-3.5 w-3.5 text-[#676879] shrink-0" />
         </Link>
-        <button
-          type="button"
-          onClick={onOpenNewBoard}
-          className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#d0d4e4] bg-white text-[#323338] hover:bg-[#eef5ff] hover:border-[#0073ea] hover:text-[#0073ea] cursor-pointer shrink-0"
-          title="Create new board"
-          aria-label="Create new board"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={onOpenNewBoard}
+            className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#d0d4e4] bg-white text-[#323338] hover:bg-[#eef5ff] hover:border-[#0073ea] hover:text-[#0073ea] cursor-pointer shrink-0"
+            title="Create new board"
+            aria-label="Create new board"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {searchOpen && (
@@ -141,6 +145,16 @@ export function WorkspaceSidebar({
       {/* Main Workspace Links */}
       <div className="flex-1 overflow-y-auto px-2.5 space-y-4">
         <div className="space-y-0.5">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              onClick={onCloseMobile}
+              className={navLinkClass(pathname === "/admin")}
+            >
+              <ShieldCheck className="h-4 w-4 text-[#0073ea] shrink-0" />
+              <span>Admin Panel</span>
+            </Link>
+          )}
           <Link
             href="/workspace"
             onClick={onCloseMobile}
@@ -165,14 +179,18 @@ export function WorkspaceSidebar({
             <Mic className="h-4 w-4 text-[#676879] shrink-0" />
             <span>Meeting Recordings</span>
           </Link>
-          <Link
-            href="/team"
-            onClick={onCloseMobile}
-            className={navLinkClass(pathname.startsWith("/team"))}
-          >
-            <Users className="h-4 w-4 text-[#676879] shrink-0" />
-            <span>Team Members</span>
-          </Link>
+          {isAdmin && (
+            <Link
+              href="/admin/employees"
+              onClick={onCloseMobile}
+              className={navLinkClass(
+                pathname.startsWith("/admin/employees") || pathname.startsWith("/team"),
+              )}
+            >
+              <Users className="h-4 w-4 text-[#676879] shrink-0" />
+              <span>Team Directory</span>
+            </Link>
+          )}
         </div>
 
         {/* Content Section */}
@@ -181,15 +199,17 @@ export function WorkspaceSidebar({
             <span className="text-[12px] font-semibold text-[#323338]">
               Content
             </span>
-            <button
-              type="button"
-              onClick={onOpenNewBoard}
-              className="rounded p-0.5 text-[#676879] hover:bg-[#f5f6f8] hover:text-[#323338] cursor-pointer"
-              title="Add board"
-              aria-label="Add board"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={onOpenNewBoard}
+                className="rounded p-0.5 text-[#676879] hover:bg-[#f5f6f8] hover:text-[#323338] cursor-pointer"
+                title="Add board"
+                aria-label="Add board"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           <div className="space-y-0.5">
@@ -230,16 +250,18 @@ export function WorkspaceSidebar({
                         />
                         <span className="truncate">{board.name}</span>
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setMenuBoardId(menuBoardId === board.id ? null : board.id)
-                        }
-                        className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-[#676879] hover:bg-white cursor-pointer"
-                        aria-label={`Board menu for ${board.name}`}
-                      >
-                        <MoreHorizontal className="h-3.5 w-3.5" />
-                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMenuBoardId(menuBoardId === board.id ? null : board.id)
+                          }
+                          className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-[#676879] hover:bg-white cursor-pointer"
+                          aria-label={`Board menu for ${board.name}`}
+                        >
+                          <MoreHorizontal className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </>
                   )}
 

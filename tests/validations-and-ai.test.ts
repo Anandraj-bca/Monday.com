@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { executeWorkspaceAiAction } from "@/lib/services/ai-service";
-import { createInitialWorkspaceState } from "@/lib/services/local-seed";
+import { createTestWorkspaceState } from "./fixtures";
 import {
   createBoardSchema,
   createTaskSchema,
@@ -43,7 +43,7 @@ describe("validations and AI setup boundary", () => {
     delete process.env.ANTHROPIC_API_KEY;
 
     try {
-      const state = createInitialWorkspaceState();
+      const state = createTestWorkspaceState();
       const result = await executeWorkspaceAiAction({
         action: "daily_work",
         prompt: "What is due today?",

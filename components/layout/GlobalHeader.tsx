@@ -20,8 +20,6 @@ import { VimiLogoMark } from "@/components/common/VimiLogo";
 import { Avatar } from "@/components/ui/avatar";
 import { useWorkspaceStore } from "@/hooks/useWorkspaceStore";
 import { formatRelativeTimestamp } from "@/lib/utils/dates";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function GlobalHeader({
   onOpenSearch,
@@ -39,8 +37,9 @@ export function GlobalHeader({
     currentUser,
     unreadNotificationsCount,
     markNotificationRead,
-    switchUser,
+    signOut,
   } = useWorkspaceStore();
+  const isAdmin = currentUser?.role === "admin";
   const router = useRouter();
   const [openMenu, setOpenMenu] = useState<
     "notifications" | "inbox" | "apps" | "switcher" | "profile" | null
@@ -65,10 +64,7 @@ export function GlobalHeader({
   const taskMap = new Map(state?.tasks.map((t) => [t.id, t]) ?? []);
 
   const handleSignOut = async () => {
-    if (!isSupabaseConfigured()) return;
-    const supabase = createSupabaseBrowserClient();
-    await supabase.auth.signOut();
-    router.push("/login");
+    await signOut();
   };
 
   return (
@@ -274,16 +270,18 @@ export function GlobalHeader({
           )}
         </div>
 
-        {/* Invite */}
-        <button
-          type="button"
-          onClick={onOpenInvite}
-          className="flex h-8 w-8 items-center justify-center rounded-md text-[#323338] hover:bg-white/80 cursor-pointer"
-          title="Invite team member"
-          aria-label="Invite team member"
-        >
-          <UserPlus className="h-[17px] w-[17px]" strokeWidth={1.75} />
-        </button>
+        {/* Invite (Admin Only) */}
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={onOpenInvite}
+            className="flex h-8 w-8 items-center justify-center rounded-md text-[#323338] hover:bg-white/80 cursor-pointer"
+            title="Invite team member"
+            aria-label="Invite team member"
+          >
+            <UserPlus className="h-[17px] w-[17px]" strokeWidth={1.75} />
+          </button>
+        )}
 
         {/* Apps / Integrations */}
         <div className="relative hidden sm:block">
@@ -304,18 +302,18 @@ export function GlobalHeader({
               <div className="rounded border border-[#e6e9ef] p-2 text-xs">
                 <div className="font-medium text-[#323338]">Supabase Backend</div>
                 <div className="text-[11px] text-[#676879]">
-                  {isSupabaseConfigured()
-                    ? "Connected (Auth, Postgres, Realtime, Storage)"
-                    : "Ready for credentials in .env.local"}
+                  Connected (Auth, Postgres, Realtime, Storage)
                 </div>
               </div>
-              <Link
-                href="/settings"
-                onClick={() => setOpenMenu(null)}
-                className="block text-center rounded bg-[#eef5ff] py-1.5 text-xs font-medium text-[#0073ea] hover:bg-[#dceeff]"
-              >
-                Manage Connections
-              </Link>
+              {isAdmin && (
+                <Link
+                  href="/settings"
+                  onClick={() => setOpenMenu(null)}
+                  className="block text-center rounded bg-[#eef5ff] py-1.5 text-xs font-medium text-[#0073ea] hover:bg-[#dceeff]"
+                >
+                  Manage Connections
+                </Link>
+              )}
             </div>
           )}
         </div>
@@ -351,11 +349,16 @@ export function GlobalHeader({
                 Vimi Magic Modules
               </div>
               {[
+                ...(isAdmin
+                  ? [{ label: "Admin Control Panel", href: "/admin" }]
+                  : []),
                 { label: "Workspace Home", href: "/workspace" },
                 { label: "Main Board", href: `/boards/${state?.boards[0]?.id ?? ""}` },
                 { label: "Dashboard & Reporting", href: "/dashboard" },
                 { label: "My Work", href: "/my-work" },
-                { label: "Team Members", href: "/team" },
+                ...(isAdmin
+                  ? [{ label: "Employee Directory", href: "/admin/employees" }]
+                  : []),
                 { label: "Knowledge Files", href: "/knowledge" },
               ].map((item) => (
                 <Link
@@ -399,56 +402,29 @@ export function GlobalHeader({
                   {currentUser?.email}
                 </div>
                 <span className="mt-1.5 inline-block rounded bg-[#eef5ff] px-2 py-0.5 text-[10.5px] font-semibold uppercase text-[#0073ea]">
-                  {currentUser?.role ?? "member"}
+                  {currentUser?.role ?? "employee"}
                 </span>
               </div>
 
-              {state?.persistenceMode === "local-store" && (
-                <div className="border-b border-[#e6e9ef] p-2">
-                  <div className="px-2 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#676879]">
-                    Switch Active Member (Local)
-                  </div>
-                  {state.profiles.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        void switchUser(p.id);
-                        setOpenMenu(null);
-                      }}
-                      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-[#f5f6f8] cursor-pointer ${
-                        p.id === currentUser?.id ? "bg-[#eef5ff] font-semibold" : ""
-                      }`}
-                    >
-                      <Avatar name={p.fullName} color={p.avatarColor} size="xs" />
-                      <span className="truncate flex-1">{p.fullName}</span>
-                      <span className="text-[10px] text-[#676879] uppercase">
-                        {p.role}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
               <div className="p-1.5">
-                <Link
-                  href="/settings"
-                  onClick={() => setOpenMenu(null)}
-                  className="flex items-center gap-2 rounded px-2.5 py-1.5 text-xs text-[#323338] hover:bg-[#f5f6f8]"
-                >
-                  <Settings className="h-3.5 w-3.5 text-[#676879]" />
-                  Workspace Settings
-                </Link>
-                {isSupabaseConfigured() ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleSignOut()}
-                    className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-xs text-[#df2f4a] hover:bg-[#fff0f2] cursor-pointer"
+                {isAdmin && (
+                  <Link
+                    href="/settings"
+                    onClick={() => setOpenMenu(null)}
+                    className="flex items-center gap-2 rounded px-2.5 py-1.5 text-xs text-[#323338] hover:bg-[#f5f6f8]"
                   >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Sign out
-                  </button>
-                ) : null}
+                    <Settings className="h-3.5 w-3.5 text-[#676879]" />
+                    Workspace Settings
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-xs text-[#df2f4a] hover:bg-[#fff0f2] cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign out
+                </button>
               </div>
             </div>
           )}

@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isServiceRoleConfigured, isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { strictEmailSchema } from "@/lib/validations/schemas";
 
 const bootstrapSchema = z.object({
   fullName: z.string().trim().min(2, "Full name is required").max(80),
-  email: z.string().trim().email("Valid email is required"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  email: strictEmailSchema,
+  password: z.string().min(8, "Password must be at least 8 characters"),
   department: z.string().trim().min(1).max(60).optional().default("Leadership & Operations"),
   designation: z.string().trim().min(1).max(60).optional().default("Workspace Admin"),
 });

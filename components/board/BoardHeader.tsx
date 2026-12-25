@@ -42,12 +42,14 @@ export function BoardHeader({
 }) {
   const {
     state,
+    currentUser,
     updateBoard,
     deleteBoard,
     toggleAutomation,
     createAutomation,
     openAiWithPrompt,
   } = useWorkspaceStore();
+  const isAdmin = currentUser?.role === "admin";
   const { toast } = useToast();
   const router = useRouter();
 
@@ -120,13 +122,17 @@ export function BoardHeader({
           ) : (
             <button
               type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              className="flex items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-[#f5f6f8] cursor-pointer min-w-0"
+              onClick={() => {
+                if (isAdmin) setMenuOpen((prev) => !prev);
+              }}
+              className={`flex items-center gap-1.5 rounded px-1.5 py-0.5 min-w-0 ${
+                isAdmin ? "hover:bg-[#f5f6f8] cursor-pointer" : "cursor-default"
+              }`}
             >
               <h1 className="text-[20px] sm:text-[22px] font-semibold tracking-tight text-[#323338] truncate">
                 {board.name}
               </h1>
-              <ChevronDown className="h-4 w-4 text-[#676879] shrink-0" />
+              {isAdmin && <ChevronDown className="h-4 w-4 text-[#676879] shrink-0" />}
             </button>
           )}
 
@@ -148,7 +154,7 @@ export function BoardHeader({
             />
           </button>
 
-          {menuOpen && (
+          {menuOpen && isAdmin && (
             <>
               <div
                 className="fixed inset-0 z-30"
@@ -266,18 +272,22 @@ export function BoardHeader({
           </div>
 
           <div className="inline-flex items-center rounded-[4px] border border-[#c3c6d4] bg-white overflow-hidden">
-            <button
-              type="button"
-              onClick={onOpenInvite}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12.5px] font-medium text-[#323338] hover:bg-[#f5f6f8] cursor-pointer"
-            >
-              <UserPlus className="h-3.5 w-3.5 text-[#676879]" />
-              <span>Invite / {activeMembers.length}</span>
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={onOpenInvite}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[12.5px] font-medium text-[#323338] hover:bg-[#f5f6f8] cursor-pointer"
+              >
+                <UserPlus className="h-3.5 w-3.5 text-[#676879]" />
+                <span>Invite / {activeMembers.length}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void handleCopyShareLink()}
-              className="border-l border-[#c3c6d4] px-2 py-1 text-[#676879] hover:bg-[#f5f6f8] hover:text-[#323338] cursor-pointer"
+              className={`${
+                isAdmin ? "border-l border-[#c3c6d4] " : ""
+              }px-2 py-1 text-[#676879] hover:bg-[#f5f6f8] hover:text-[#323338] cursor-pointer`}
               title="Copy board share link"
               aria-label="Copy board share link"
             >

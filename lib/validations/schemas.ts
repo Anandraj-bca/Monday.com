@@ -1,6 +1,37 @@
 import { z } from "zod";
 
-export const userRoleSchema = z.enum(["admin", "manager", "member"]);
+const STRICT_EMAIL_REGEX =
+  /^[a-zA-Z0-9](?:[a-zA-Z0-9._%+-]{0,62}[a-zA-Z0-9])?@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
+
+export const strictEmailSchema = z
+  .string()
+  .trim()
+  .min(5, "Valid work email is required")
+  .max(254, "Email address is too long")
+  .refine((val) => !val.includes("..") && STRICT_EMAIL_REGEX.test(val), {
+    message: "Please enter a valid work email address (e.g. name@vimimagic.com)",
+  })
+  .transform((val) => val.toLowerCase());
+
+export const userRoleSchema = z.enum(["admin", "employee"]);
+export const accountStatusSchema = z.enum([
+  "invited",
+  "active",
+  "inactive",
+  "suspended",
+]);
+export const dailyCheckinStatusSchema = z.enum([
+  "working",
+  "no_work",
+  "blocked",
+  "on_leave",
+]);
+export const taskApprovalStatusSchema = z.enum([
+  "none",
+  "pending_review",
+  "approved",
+  "changes_requested",
+]);
 export const taskStatusSchema = z.enum([
   "not_started",
   "working_on_it",
@@ -18,6 +49,22 @@ export const columnKeySchema = z.enum([
   "files",
   "priority",
 ]);
+
+export const loginSchema = z.object({
+  email: strictEmailSchema,
+  password: z.string().min(6, "Password must be at least 6 characters").max(128),
+});
+
+export const acceptInviteSchema = z.object({
+  email: strictEmailSchema,
+  token: z.string().trim().min(10, "Valid invitation token is required"),
+  fullName: z.string().trim().min(2, "Full name is required").max(80).optional(),
+  password: z.string().min(8, "Password must be at least 8 characters").max(128),
+});
+
+export const resetPasswordRequestSchema = z.object({
+  email: strictEmailSchema,
+});
 
 export const createBoardSchema = z.object({
   name: z.string().trim().min(1, "Board name is required").max(80),
@@ -60,6 +107,14 @@ export const createTaskSchema = z.object({
   dueDate: z.string().nullable().optional().default(null),
 });
 
+export const employeeSelfTaskSchema = z.object({
+  title: z.string().trim().min(1, "Task title is required").max(180),
+  description: z.string().trim().max(4000).optional().default(""),
+  priority: taskPrioritySchema.optional().default("medium"),
+  dueDate: z.string().nullable().optional().default(null),
+  boardId: z.string().min(1).optional(),
+});
+
 export const updateTaskSchema = z.object({
   id: z.string().min(1),
   groupId: z.string().min(1).optional(),
@@ -73,6 +128,25 @@ export const updateTaskSchema = z.object({
   position: z.number().int().min(0).optional(),
 });
 
+export const taskApprovalActionSchema = z.object({
+  taskId: z.string().min(1),
+  action: z.enum(["confirm", "reopen", "request_changes"]),
+  note: z.string().trim().max(1000).optional().default(""),
+});
+
+export const dailyCheckinSchema = z.object({
+  status: dailyCheckinStatusSchema,
+  note: z.string().trim().max(500).optional().default(""),
+  checkinDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
+export const leaveRecordSchema = z.object({
+  employeeId: z.string().min(1),
+  leaveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  reason: z.string().trim().max(300).optional().default(""),
+  status: z.enum(["approved", "revoked"]).default("approved"),
+});
+
 export const createCommentSchema = z.object({
   taskId: z.string().min(1),
   body: z.string().trim().min(1, "Comment cannot be empty").max(2000),
@@ -80,10 +154,10 @@ export const createCommentSchema = z.object({
 
 export const inviteMemberSchema = z.object({
   fullName: z.string().trim().min(2, "Name is required").max(80),
-  email: z.string().trim().email("Valid work email is required"),
+  email: strictEmailSchema,
   department: z.string().trim().min(1).max(60),
   designation: z.string().trim().min(1).max(60),
-  role: userRoleSchema.default("member"),
+  role: userRoleSchema.default("employee"),
 });
 
 export const updateMemberSchema = z.object({
@@ -91,7 +165,13 @@ export const updateMemberSchema = z.object({
   role: userRoleSchema.optional(),
   department: z.string().trim().min(1).max(60).optional(),
   designation: z.string().trim().min(1).max(60).optional(),
+  accountStatus: accountStatusSchema.optional(),
   isActive: z.boolean().optional(),
+});
+
+export const updateSelfProfileSchema = z.object({
+  fullName: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
+  designation: z.string().trim().min(1).max(60),
 });
 
 export const aiRequestSchema = z.object({

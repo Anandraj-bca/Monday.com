@@ -7,10 +7,10 @@ import {
 
 export async function GET() {
   return NextResponse.json({
-    ok: true,
+    ok: isSupabaseConfigured() && isServiceRoleConfigured(),
     product: "Vimi Workspace",
     organization: "Vimi Magic",
-    persistenceMode: isSupabaseConfigured() ? "supabase" : "local-store",
+    persistenceMode: "supabase",
     supabaseConfigured: isSupabaseConfigured(),
     serviceRoleConfigured: isServiceRoleConfigured(),
     ai: getAiConfigurationStatus(),

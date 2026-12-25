@@ -4,7 +4,7 @@ import {
   filterAndSortTasks,
   getGroupStatusDistribution,
 } from "@/lib/services/dashboard-service";
-import { createInitialWorkspaceState } from "@/lib/services/local-seed";
+import { createTestWorkspaceState } from "./fixtures";
 import type { TaskFilterState } from "@/types/domain";
 
 const DEFAULT_FILTERS: TaskFilterState = {
@@ -21,7 +21,7 @@ const DEFAULT_FILTERS: TaskFilterState = {
 
 describe("dashboard-service calculations", () => {
   it("computes KPI counts and status breakdown dynamically from live tasks", () => {
-    const seed = createInitialWorkspaceState();
+    const seed = createTestWorkspaceState();
     const boardTasks = seed.tasks.filter(
       (t) => t.boardId === "22222222-2222-4222-8222-222222222221",
     );
@@ -38,7 +38,7 @@ describe("dashboard-service calculations", () => {
   });
 
   it("filters tasks by search, status, and person and sorts by title", () => {
-    const seed = createInitialWorkspaceState();
+    const seed = createTestWorkspaceState();
     const result = filterAndSortTasks(seed.tasks, {
       ...DEFAULT_FILTERS,
       status: "working_on_it",
@@ -51,7 +51,7 @@ describe("dashboard-service calculations", () => {
   });
 
   it("computes proportional status bars for groups", () => {
-    const seed = createInitialWorkspaceState();
+    const seed = createTestWorkspaceState();
     const todoTasks = seed.tasks.filter(
       (t) => t.groupId === "33333333-3333-4333-8333-333333333301",
     );

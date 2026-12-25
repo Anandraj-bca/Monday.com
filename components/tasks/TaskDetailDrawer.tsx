@@ -2,12 +2,15 @@
 
 import React, { useState } from "react";
 import {
+  AlertTriangle,
   Calendar,
+  CheckCircle2,
   Download,
   FileText,
   History,
   MessageSquare,
   Paperclip,
+  RotateCcw,
   Send,
   Sparkles,
   Trash2,
@@ -42,17 +45,22 @@ function TaskDetailDrawerBody({
 }) {
   const {
     state,
+    currentUser,
     updateTask,
     deleteTask,
+    reviewTaskApproval,
     createComment,
     uploadAttachment,
     deleteAttachment,
     openAiWithPrompt,
   } = useWorkspaceStore();
 
+  const isAdmin = currentUser?.role === "admin";
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description);
   const [commentBody, setCommentBody] = useState("");
+  const [approvalNote, setApprovalNote] = useState("");
+  const [reviewing, setReviewing] = useState(false);
   const [activeTab, setActiveTab] = useState<"updates" | "activity">("updates");
   const [uploading, setUploading] = useState(false);
 
@@ -136,18 +144,20 @@ function TaskDetailDrawerBody({
             </button>
           </div>
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={async () => {
-                await deleteTask(task.id);
-                onClose();
-              }}
-              className="rounded p-1.5 text-[#676879] hover:bg-[#fff0f2] hover:text-[#df2f4a] cursor-pointer"
-              title="Delete task"
-              aria-label="Delete task"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await deleteTask(task.id);
+                  onClose();
+                }}
+                className="rounded p-1.5 text-[#676879] hover:bg-[#fff0f2] hover:text-[#df2f4a] cursor-pointer"
+                title="Delete task"
+                aria-label="Delete task"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
@@ -183,11 +193,13 @@ function TaskDetailDrawerBody({
           <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#e6e9ef] bg-[#fafbfc] p-3.5 text-xs">
             <div>
               <label className="block text-[11px] font-medium text-[#676879] mb-1">
-                Owner
+                Owner {isAdmin ? "" : "(Admin assigns)"}
               </label>
               <select
+                disabled={!isAdmin}
                 value={task.ownerId ?? ""}
                 onChange={(e) => {
+                  if (!isAdmin) return;
                   const nextOwner = e.target.value || null;
                   void updateTask({
                     id: task.id,
@@ -195,7 +207,7 @@ function TaskDetailDrawerBody({
                     assigneeIds: nextOwner ? [nextOwner] : [],
                   });
                 }}
-                className="h-8 w-full rounded border border-[#c3c6d4] bg-white px-2 text-xs text-[#323338]"
+                className="h-8 w-full rounded border border-[#c3c6d4] bg-white px-2 text-xs text-[#323338] disabled:bg-[#f5f6f8] disabled:opacity-80"
               >
                 <option value="">Unassigned</option>
                 {state.profiles.map((p) => (
@@ -283,6 +295,113 @@ function TaskDetailDrawerBody({
               </div>
             </div>
           </div>
+
+          {/* Completion & Admin Verification State */}
+          {(task.status === "done" || task.approvalStatus !== "none") && (
+            <div className="rounded-lg border border-[#d0d4e4] bg-[#fafbfc] p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#323338]">
+                  Completion Verification
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    task.approvalStatus === "approved"
+                      ? "bg-[#00c875]/15 text-[#037f4c]"
+                      : task.approvalStatus === "changes_requested"
+                        ? "bg-red-100 text-red-700"
+                        : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {task.approvalStatus === "approved" ? (
+                    <>
+                      <CheckCircle2 className="h-3 w-3" /> Confirmed by Admin
+                    </>
+                  ) : task.approvalStatus === "changes_requested" ? (
+                    <>
+                      <AlertTriangle className="h-3 w-3" /> Changes Requested
+                    </>
+                  ) : (
+                    "Pending Admin Review"
+                  )}
+                </span>
+              </div>
+              {task.completedAt && (
+                <div className="text-[11px] text-[#676879]">
+                  Marked Done {formatRelativeTimestamp(task.completedAt)}
+                </div>
+              )}
+              {task.approvalNote && (
+                <div className="rounded bg-white border border-[#e6e9ef] px-2.5 py-1.5 text-[11.5px] text-[#323338]">
+                  Admin note: {task.approvalNote}
+                </div>
+              )}
+              {isAdmin && (
+                <div className="space-y-2 pt-1 border-t border-[#e6e9ef]">
+                  <input
+                    value={approvalNote}
+                    onChange={(e) => setApprovalNote(e.target.value)}
+                    placeholder="Optional admin feedback or revision note..."
+                    className="h-8 w-full rounded border border-[#c3c6d4] bg-white px-2.5 text-xs focus:border-[#0073ea] focus:outline-none"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={reviewing}
+                      onClick={async () => {
+                        setReviewing(true);
+                        await reviewTaskApproval({
+                          taskId: task.id,
+                          action: "confirm",
+                          note: approvalNote.trim(),
+                        });
+                        setApprovalNote("");
+                        setReviewing(false);
+                      }}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Confirm Done
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={reviewing}
+                      onClick={async () => {
+                        setReviewing(true);
+                        await reviewTaskApproval({
+                          taskId: task.id,
+                          action: "request_changes",
+                          note: approvalNote.trim() || "Please review feedback and revise.",
+                        });
+                        setApprovalNote("");
+                        setReviewing(false);
+                      }}
+                    >
+                      Request Changes
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={reviewing}
+                      onClick={async () => {
+                        setReviewing(true);
+                        await reviewTaskApproval({
+                          taskId: task.id,
+                          action: "reopen",
+                          note: approvalNote.trim(),
+                        });
+                        setApprovalNote("");
+                        setReviewing(false);
+                      }}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reopen
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Description */}
           <div>

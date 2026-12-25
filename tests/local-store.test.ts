@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createInitialWorkspaceState } from "@/lib/services/local-seed";
+import { createTestWorkspaceState } from "./fixtures";
 import { formatDateRangePill, isTaskOverdue } from "@/lib/utils/dates";
 
 describe("date utilities and seed workspace", () => {
@@ -17,7 +17,7 @@ describe("date utilities and seed workspace", () => {
   });
 
   it("initializes Vimi Magic Main workspace with default boards and groups", () => {
-    const state = createInitialWorkspaceState();
+    const state = createTestWorkspaceState();
     expect(state.workspace.name).toBe("Main workspace");
     expect(state.boards.length).toBeGreaterThanOrEqual(2);
     expect(state.groups.some((g) => g.title === "To-Do")).toBe(true);

@@ -46,20 +46,25 @@ export default function WorkspaceHomePage() {
       };
     }
     const uid = currentUser?.id;
+    const isAdmin = currentUser?.role === "admin";
     const myTasks = state.tasks.filter(
-      (t) => t.ownerId === uid || (uid ? t.assigneeIds.includes(uid) : false),
+      (t) =>
+        t.ownerId === uid ||
+        t.createdBy === uid ||
+        (uid ? t.assigneeIds.includes(uid) : false),
     );
-    const dueToday = state.tasks.filter(
+    const scopeTasks = isAdmin ? state.tasks : myTasks;
+    const dueToday = scopeTasks.filter(
       (t) => t.status !== "done" && isTaskDueToday(t.dueDate),
     );
-    const overdue = state.tasks.filter((t) =>
+    const overdue = scopeTasks.filter((t) =>
       isTaskOverdue(t.dueDate, t.status),
     );
-    const inProgress = state.tasks.filter(
+    const inProgress = scopeTasks.filter(
       (t) => t.status === "working_on_it",
     );
     return { myTasks, dueToday, overdue, inProgress };
-  }, [state, currentUser?.id]);
+  }, [state, currentUser?.id, currentUser?.role]);
 
   if (!state) return null;
 

@@ -21,7 +21,8 @@ export function NewTaskModal({
   groups: TaskGroup[];
   defaultGroupId?: string;
 }) {
-  const { state, createTask } = useWorkspaceStore();
+  const { state, currentUser, createTask } = useWorkspaceStore();
+  const isAdmin = currentUser?.role === "admin";
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [groupId, setGroupId] = useState(defaultGroupId || groups[0]?.id || "");
@@ -34,13 +35,16 @@ export function NewTaskModal({
     e.preventDefault();
     const targetGroupId = groupId || groups[0]?.id;
     if (!title.trim() || !targetGroupId) return;
+    const effectiveOwner = isAdmin
+      ? ownerId || null
+      : currentUser?.id ?? null;
     await createTask({
       boardId,
       groupId: targetGroupId,
       title: title.trim(),
       description: description.trim(),
-      ownerId: ownerId || null,
-      assigneeIds: ownerId ? [ownerId] : [],
+      ownerId: effectiveOwner,
+      assigneeIds: effectiveOwner ? [effectiveOwner] : [],
       status,
       priority,
       dueDate: dueDate || null,
@@ -106,18 +110,24 @@ export function NewTaskModal({
             <label className="block text-xs font-medium text-[#323338] mb-1">
               Owner
             </label>
-            <select
-              value={ownerId}
-              onChange={(e) => setOwnerId(e.target.value)}
-              className="h-8 w-full rounded-[4px] border border-[#c3c6d4] px-2 text-xs"
-            >
-              <option value="">Unassigned</option>
-              {(state?.profiles ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.fullName}
-                </option>
-              ))}
-            </select>
+            {isAdmin ? (
+              <select
+                value={ownerId}
+                onChange={(e) => setOwnerId(e.target.value)}
+                className="h-8 w-full rounded-[4px] border border-[#c3c6d4] px-2 text-xs"
+              >
+                <option value="">Unassigned</option>
+                {(state?.profiles ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.fullName}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="h-8 w-full rounded-[4px] border border-[#e6e9ef] bg-[#f6f7fb] px-2.5 flex items-center text-xs text-[#676879]">
+                {currentUser?.fullName ?? "Me"} (Self-assigned)
+              </div>
+            )}
           </div>
         </div>
 
