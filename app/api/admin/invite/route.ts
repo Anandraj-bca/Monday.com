@@ -107,7 +107,7 @@ export async function POST(request: Request) {
 
   const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || new URL(request.url).origin;
   const acceptPath = `/accept-invite?token=${encodeURIComponent(token)}`;
-  const redirectTo = `${origin}/api/auth/callback?next=${encodeURIComponent(acceptPath)}`;
+  const redirectTo = `${origin}${acceptPath}`;
 
   // Send Supabase invitation email (or surface link if SMTP rate-limited)
   let emailSent = true;
@@ -126,6 +126,19 @@ export async function POST(request: Request) {
   if (emailErr) {
     emailSent = false;
     emailWarning = emailErr.message;
+  } else {
+    // Keep invitation pending & profile in 'invited' state until user completes setup on /accept-invite
+    await Promise.all([
+      admin
+        .from("team_invitations")
+        .update({ status: "pending", accepted_at: null })
+        .eq("id", invitation.id),
+      admin
+        .from("profiles")
+        .update({ account_status: "invited", is_active: false })
+        .ilike("email", parsed.data.email)
+        .eq("account_status", "active"),
+    ]);
   }
 
   const { data: anyBoard } = await admin

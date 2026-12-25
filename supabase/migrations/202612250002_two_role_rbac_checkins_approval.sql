@@ -356,15 +356,17 @@ begin
     coalesce(invited_record.department, 'Operations'),
     coalesce(invited_record.designation, 'Employee'),
     case when invited_record.role = 'admin' then 'admin' else 'employee' end,
-    'active',
-    true,
+    case when new.email_confirmed_at is not null then 'active' else 'invited' end,
+    (new.email_confirmed_at is not null),
     now()
   )
   on conflict (id) do nothing;
 
-  update public.team_invitations
-  set status = 'accepted', accepted_at = now()
-  where id = invited_record.id;
+  if new.email_confirmed_at is not null then
+    update public.team_invitations
+    set status = 'accepted', accepted_at = now()
+    where id = invited_record.id;
+  end if;
 
   return new;
 end;

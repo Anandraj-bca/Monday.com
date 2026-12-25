@@ -44,10 +44,19 @@ export async function GET(request: Request) {
   }
 
   if (invite.status === "accepted") {
-    return NextResponse.json(
-      { error: "This invitation has already been accepted. Please sign in.", code: "INVITATION_ACCEPTED" },
-      { status: 409 },
+    const { data: usersPage } = await admin.auth.admin.listUsers({
+      page: 1,
+      perPage: 1000,
+    });
+    const matchedAuth = usersPage?.users.find(
+      (u) => u.email?.toLowerCase() === invite.email.toLowerCase(),
     );
+    if (matchedAuth?.email_confirmed_at) {
+      return NextResponse.json(
+        { error: "This invitation has already been accepted. Please sign in.", code: "INVITATION_ACCEPTED" },
+        { status: 409 },
+      );
+    }
   }
 
   if (
@@ -123,10 +132,19 @@ export async function POST(request: Request) {
   }
 
   if (invite.status === "accepted") {
-    return NextResponse.json(
-      { error: "Invitation already accepted. Please sign in.", code: "INVITATION_ACCEPTED" },
-      { status: 409 },
+    const { data: usersPage } = await admin.auth.admin.listUsers({
+      page: 1,
+      perPage: 1000,
+    });
+    const matchedAuth = usersPage?.users.find(
+      (u) => u.email?.toLowerCase() === invite.email.toLowerCase(),
     );
+    if (matchedAuth?.email_confirmed_at) {
+      return NextResponse.json(
+        { error: "Invitation already accepted. Please sign in.", code: "INVITATION_ACCEPTED" },
+        { status: 409 },
+      );
+    }
   }
 
   if (
