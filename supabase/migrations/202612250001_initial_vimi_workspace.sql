@@ -291,7 +291,9 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
-create or replace function public.current_user_role()
+create schema if not exists private;
+
+create or replace function private.current_user_role()
 returns public.user_role
 language sql
 stable
@@ -299,12 +301,12 @@ security definer
 set search_path = public
 as $$
   select coalesce(
-    (select role from public.profiles where id = auth.uid() and is_active = true),
+    (select role from public.profiles where id = (select auth.uid()) and is_active = true),
     'member'::public.user_role
   );
 $$;
 
-create or replace function public.can_access_board(target_board_id uuid)
+create or replace function private.can_access_board(target_board_id uuid)
 returns boolean
 language sql
 stable
@@ -312,18 +314,21 @@ security definer
 set search_path = public
 as $$
   select
-    public.current_user_role() = 'admin'
-    or exists (
-      select 1 from public.boards b
-      where b.id = target_board_id and b.created_by = auth.uid()
-    )
-    or exists (
-      select 1 from public.board_members bm
-      where bm.board_id = target_board_id and bm.profile_id = auth.uid()
-    )
-    or not exists (
-      select 1 from public.board_members bm
-      where bm.board_id = target_board_id
+    (select auth.uid()) is not null
+    and (
+      private.current_user_role() = 'admin'
+      or exists (
+        select 1 from public.boards b
+        where b.id = target_board_id and b.created_by = (select auth.uid())
+      )
+      or exists (
+        select 1 from public.board_members bm
+        where bm.board_id = target_board_id and bm.profile_id = (select auth.uid())
+      )
+      or not exists (
+        select 1 from public.board_members bm
+        where bm.board_id = target_board_id
+      )
     );
 $$;
 
@@ -348,131 +353,138 @@ alter table public.knowledge_files enable row level security;
 
 -- Workspaces & Profiles
 create policy "workspace_select_authenticated" on public.workspaces
-  for select to authenticated using (true);
+  for select to authenticated using ((select auth.uid()) is not null);
 
 create policy "workspace_manage_admin" on public.workspaces
-  for all to authenticated using (public.current_user_role() = 'admin')
-  with check (public.current_user_role() = 'admin');
+  for all to authenticated using (private.current_user_role() = 'admin')
+  with check (private.current_user_role() = 'admin');
 
 create policy "profiles_select_authenticated" on public.profiles
-  for select to authenticated using (true);
+  for select to authenticated using ((select auth.uid()) is not null);
 
 create policy "profiles_update_self_or_admin" on public.profiles
   for update to authenticated
-  using (id = auth.uid() or public.current_user_role() = 'admin')
-  with check (id = auth.uid() or public.current_user_role() = 'admin');
+  using (id = (select auth.uid()) or private.current_user_role() = 'admin')
+  with check (id = (select auth.uid()) or private.current_user_role() = 'admin');
 
 -- Team invitations
 create policy "invitations_select_auth" on public.team_invitations
-  for select to authenticated using (true);
+  for select to authenticated using ((select auth.uid()) is not null);
 
 create policy "invitations_manage_admin_manager" on public.team_invitations
   for all to authenticated
-  using (public.current_user_role() in ('admin', 'manager'))
-  with check (public.current_user_role() in ('admin', 'manager'));
+  using (private.current_user_role() in ('admin', 'manager'))
+  with check (private.current_user_role() in ('admin', 'manager'));
 
 -- Boards & Board Members
 create policy "boards_select_accessible" on public.boards
-  for select to authenticated using (public.can_access_board(id));
+  for select to authenticated using (private.can_access_board(id));
 
 create policy "boards_insert_admin_manager" on public.boards
   for insert to authenticated
-  with check (public.current_user_role() in ('admin', 'manager'));
+  with check (private.current_user_role() in ('admin', 'manager'));
 
 create policy "boards_update_admin_manager" on public.boards
   for update to authenticated
-  using (public.can_access_board(id) and public.current_user_role() in ('admin', 'manager'))
-  with check (public.can_access_board(id) and public.current_user_role() in ('admin', 'manager'));
+  using (private.can_access_board(id) and private.current_user_role() in ('admin', 'manager'))
+  with check (private.can_access_board(id) and private.current_user_role() in ('admin', 'manager'));
 
 create policy "boards_delete_admin" on public.boards
   for delete to authenticated
-  using (public.current_user_role() = 'admin' or created_by = auth.uid());
+  using (private.current_user_role() = 'admin' or created_by = (select auth.uid()));
 
 create policy "board_members_select_auth" on public.board_members
-  for select to authenticated using (public.can_access_board(board_id));
+  for select to authenticated using (private.can_access_board(board_id));
 
 create policy "board_members_manage_admin_manager" on public.board_members
   for all to authenticated
-  using (public.current_user_role() in ('admin', 'manager'))
-  with check (public.current_user_role() in ('admin', 'manager'));
+  using (private.current_user_role() in ('admin', 'manager'))
+  with check (private.current_user_role() in ('admin', 'manager'));
 
 -- Groups
 create policy "groups_select_accessible" on public.task_groups
-  for select to authenticated using (public.can_access_board(board_id));
+  for select to authenticated using (private.can_access_board(board_id));
 
 create policy "groups_manage_accessible" on public.task_groups
   for all to authenticated
-  using (public.can_access_board(board_id) and public.current_user_role() in ('admin', 'manager'))
-  with check (public.can_access_board(board_id) and public.current_user_role() in ('admin', 'manager'));
+  using (private.can_access_board(board_id) and private.current_user_role() in ('admin', 'manager'))
+  with check (private.can_access_board(board_id) and private.current_user_role() in ('admin', 'manager'));
 
 -- Tasks
 create policy "tasks_select_accessible" on public.tasks
-  for select to authenticated using (public.can_access_board(board_id));
+  for select to authenticated using (private.can_access_board(board_id));
 
 create policy "tasks_insert_accessible" on public.tasks
   for insert to authenticated
-  with check (public.can_access_board(board_id));
+  with check (private.can_access_board(board_id));
 
 create policy "tasks_update_permitted" on public.tasks
   for update to authenticated
   using (
-    public.can_access_board(board_id)
+    private.can_access_board(board_id)
     and (
-      public.current_user_role() in ('admin', 'manager')
-      or owner_id = auth.uid()
-      or auth.uid() = any(assignee_ids)
-      or created_by = auth.uid()
+      private.current_user_role() in ('admin', 'manager')
+      or owner_id = (select auth.uid())
+      or (select auth.uid()) = any(assignee_ids)
+      or created_by = (select auth.uid())
     )
   )
-  with check (public.can_access_board(board_id));
+  with check (private.can_access_board(board_id));
 
 create policy "tasks_delete_admin_manager" on public.tasks
   for delete to authenticated
-  using (public.can_access_board(board_id) and public.current_user_role() in ('admin', 'manager'));
+  using (private.can_access_board(board_id) and private.current_user_role() in ('admin', 'manager'));
 
 -- Attachments, Comments, Activity, Automations
 create policy "attachments_rw_accessible" on public.task_attachments
   for all to authenticated
-  using (exists (select 1 from public.tasks t where t.id = task_id and public.can_access_board(t.board_id)))
-  with check (exists (select 1 from public.tasks t where t.id = task_id and public.can_access_board(t.board_id)));
+  using (exists (select 1 from public.tasks t where t.id = task_id and private.can_access_board(t.board_id)))
+  with check (exists (select 1 from public.tasks t where t.id = task_id and private.can_access_board(t.board_id)));
 
 create policy "comments_rw_accessible" on public.task_comments
   for all to authenticated
-  using (exists (select 1 from public.tasks t where t.id = task_id and public.can_access_board(t.board_id)))
-  with check (exists (select 1 from public.tasks t where t.id = task_id and public.can_access_board(t.board_id)));
+  using (exists (select 1 from public.tasks t where t.id = task_id and private.can_access_board(t.board_id)))
+  with check (exists (select 1 from public.tasks t where t.id = task_id and private.can_access_board(t.board_id)));
 
 create policy "activity_select_accessible" on public.task_activity
-  for select to authenticated using (public.can_access_board(board_id));
+  for select to authenticated using (private.can_access_board(board_id));
 
 create policy "activity_insert_accessible" on public.task_activity
-  for insert to authenticated with check (public.can_access_board(board_id));
+  for insert to authenticated with check (private.can_access_board(board_id));
 
 create policy "automations_rw_accessible" on public.board_automations
   for all to authenticated
-  using (public.can_access_board(board_id))
-  with check (public.can_access_board(board_id));
+  using (private.can_access_board(board_id))
+  with check (private.can_access_board(board_id));
 
 -- Notifications (strictly recipient scoped)
 create policy "notifications_select_own" on public.notifications
-  for select to authenticated using (recipient_id = auth.uid());
+  for select to authenticated using (recipient_id = (select auth.uid()));
 
 create policy "notifications_insert_auth" on public.notifications
-  for insert to authenticated with check (true);
+  for insert to authenticated
+  with check ((select auth.uid()) is not null and (actor_id is null or actor_id = (select auth.uid())));
 
 create policy "notifications_update_own" on public.notifications
   for update to authenticated
-  using (recipient_id = auth.uid())
-  with check (recipient_id = auth.uid());
+  using (recipient_id = (select auth.uid()))
+  with check (recipient_id = (select auth.uid()));
 
 -- Dashboard widgets, Meetings, Knowledge Files
 create policy "widgets_rw_auth" on public.dashboard_widgets
-  for all to authenticated using (true) with check (true);
+  for all to authenticated
+  using ((select auth.uid()) is not null)
+  with check ((select auth.uid()) is not null);
 
 create policy "meetings_rw_auth" on public.meeting_recordings
-  for all to authenticated using (true) with check (true);
+  for all to authenticated
+  using ((select auth.uid()) is not null)
+  with check ((select auth.uid()) is not null);
 
 create policy "knowledge_rw_auth" on public.knowledge_files
-  for all to authenticated using (true) with check (true);
+  for all to authenticated
+  using ((select auth.uid()) is not null)
+  with check ((select auth.uid()) is not null);
 
 -- ---------------------------------------------------------------------------
 -- 6. Storage Buckets & Policies
