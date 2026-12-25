@@ -85,6 +85,21 @@ export function EmployeeDirectoryView() {
     };
   }, [state]);
 
+  const copyTextSafe = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+  };
+
   if (!state) return null;
 
   if (!isAdmin) {
@@ -378,10 +393,11 @@ export function EmployeeDirectoryView() {
                             <button
                               type="button"
                               onClick={async () => {
-                                const url = `${window.location.origin}/accept-invite?token=${inv.token}`;
-                                await navigator.clipboard.writeText(url);
+                                const url = `${window.location.origin}/accept-invite?token=${encodeURIComponent(inv.token)}`;
+                                await copyTextSafe(url);
                                 toast({
                                   title: "Invitation link copied",
+                                  description: "Share the latest active token link.",
                                   variant: "success",
                                 });
                               }}
@@ -395,12 +411,20 @@ export function EmployeeDirectoryView() {
                             (inv.status === "pending" || isExpired || inv.status === "revoked") && (
                               <button
                                 type="button"
-                                onClick={() =>
-                                  void manageInvitation({
+                                onClick={async () => {
+                                  const res = await manageInvitation({
                                     invitationId: inv.id,
                                     action: "resend",
-                                  })
-                                }
+                                  });
+                                  if (res.ok && res.inviteUrl) {
+                                    await copyTextSafe(res.inviteUrl);
+                                    toast({
+                                      title: "Fresh invitation link copied",
+                                      description: "Old link was invalidated by resend.",
+                                      variant: "info",
+                                    });
+                                  }
+                                }}
                                 className="rounded border border-[#d0d4e4] p-1 text-[#676879] hover:text-[#0073ea] cursor-pointer"
                                 title="Resend invitation"
                               >
@@ -473,6 +497,30 @@ export function EmployeeDirectoryView() {
             )}
             {detailsInvite.revokedAt && (
               <div><strong>Revoked:</strong> {formatShortDate(detailsInvite.revokedAt)}</div>
+            )}
+            {detailsInvite.status === "pending" && detailsInvite.token && (
+              <div className="pt-2 space-y-1.5">
+                <div className="font-semibold text-[#323338]">Active Activation Link</div>
+                <div className="flex gap-1.5">
+                  <input
+                    readOnly
+                    value={`https://vimi-workspace.vercel.app/accept-invite?token=${detailsInvite.token}`}
+                    className="flex-1 rounded border border-[#d0d4e4] bg-[#f8f9fc] px-2 py-1 text-[11px] font-mono"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      await copyTextSafe(
+                        `https://vimi-workspace.vercel.app/accept-invite?token=${encodeURIComponent(detailsInvite.token)}`,
+                      );
+                      toast({ title: "Link copied", variant: "success" });
+                    }}
+                  >
+                    Copy
+                  </Button>
+                </div>
+              </div>
             )}
             <div className="pt-3 flex justify-end">
               <Button variant="outline" onClick={() => setDetailsInvite(null)}>

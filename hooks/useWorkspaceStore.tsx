@@ -111,11 +111,23 @@ interface WorkspaceContextValue {
     department: string;
     designation: string;
     role: UserRole;
-  }) => Promise<{ ok: boolean; inviteUrl?: string; error?: string }>;
+  }) => Promise<{
+    ok: boolean;
+    inviteUrl?: string;
+    emailSent?: boolean;
+    emailWarning?: string;
+    error?: string;
+  }>;
   manageInvitation: (input: {
     invitationId: string;
     action: "revoke" | "resend";
-  }) => Promise<{ ok: boolean; inviteUrl?: string; error?: string }>;
+  }) => Promise<{
+    ok: boolean;
+    inviteUrl?: string;
+    emailSent?: boolean;
+    emailWarning?: string;
+    error?: string;
+  }>;
   updateMember: (input: {
     id: string;
     role?: UserRole;
@@ -694,6 +706,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const data = (await res.json().catch(() => ({}))) as {
         acceptUrl?: string;
         inviteUrl?: string;
+        emailSent?: boolean;
+        emailWarning?: string;
         error?: string;
       };
       if (!res.ok) {
@@ -705,12 +719,26 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: data.error };
       }
       await refreshState();
-      toast({
-        title: `Invitation sent to ${input.email}`,
-        description: "Share the secure invitation link or instruct them to check their email.",
-        variant: "success",
-      });
-      return { ok: true, inviteUrl: data.acceptUrl ?? data.inviteUrl };
+      if (data.emailSent === false) {
+        toast({
+          title: `Invitation created, but email failed for ${input.email}`,
+          description:
+            data.emailWarning ?? "Copy and share the direct activation link instead.",
+          variant: "error",
+        });
+      } else {
+        toast({
+          title: `Invitation sent to ${input.email}`,
+          description: "Share the activation link or check inbox delivery.",
+          variant: "success",
+        });
+      }
+      return {
+        ok: true,
+        inviteUrl: data.acceptUrl ?? data.inviteUrl,
+        emailSent: data.emailSent,
+        emailWarning: data.emailWarning,
+      };
     },
     [refreshState, toast],
   );
@@ -728,6 +756,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const data = (await res.json().catch(() => ({}))) as {
         acceptUrl?: string;
         inviteUrl?: string;
+        emailSent?: boolean;
+        emailWarning?: string;
         error?: string;
       };
       if (!res.ok) {
@@ -739,11 +769,27 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: data.error };
       }
       await refreshState();
-      toast({
-        title: input.action === "revoke" ? "Invitation revoked" : "Invitation resent",
-        variant: "info",
-      });
-      return { ok: true, inviteUrl: data.acceptUrl ?? data.inviteUrl };
+      if (input.action === "revoke") {
+        toast({ title: "Invitation revoked", variant: "info" });
+      } else if (data.emailSent === false) {
+        toast({
+          title: "New link generated, but email failed",
+          description: data.emailWarning ?? "Use Copy Invitation Link to share it.",
+          variant: "error",
+        });
+      } else {
+        toast({
+          title: "Invitation resent with a fresh link",
+          description: "Previous link is now replaced by the new link.",
+          variant: "success",
+        });
+      }
+      return {
+        ok: true,
+        inviteUrl: data.acceptUrl ?? data.inviteUrl,
+        emailSent: data.emailSent,
+        emailWarning: data.emailWarning,
+      };
     },
     [refreshState, toast],
   );

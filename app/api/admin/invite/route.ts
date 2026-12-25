@@ -125,6 +125,7 @@ export async function POST(request: Request) {
 
   let emailSent = true;
   let emailWarning: string | undefined;
+  let deliveryMethod: "invite" | "recovery" | "none" = "invite";
   const { error: emailErr } = await admin.auth.admin.inviteUserByEmail(
     parsed.data.email,
     {
@@ -138,8 +139,28 @@ export async function POST(request: Request) {
   );
 
   if (emailErr) {
-    emailSent = false;
-    emailWarning = emailErr.message;
+    const alreadyExists = /already\s+(been\s+)?registered|already\s+exists/i.test(
+      emailErr.message,
+    );
+    if (alreadyExists) {
+      // User already exists in Supabase Auth (e.g. previously invited/confirmed) -> send recovery email via Resend SMTP
+      const { error: recoveryErr } = await admin.auth.resetPasswordForEmail(
+        parsed.data.email,
+        { redirectTo },
+      );
+      if (recoveryErr) {
+        emailSent = false;
+        deliveryMethod = "none";
+        emailWarning = `Auth user already exists, and fallback email failed: ${recoveryErr.message}`;
+      } else {
+        emailSent = true;
+        deliveryMethod = "recovery";
+      }
+    } else {
+      emailSent = false;
+      deliveryMethod = "none";
+      emailWarning = emailErr.message;
+    }
   } else {
     // Keep invitation pending & profile in 'invited' state until user completes setup on /accept-invite
     await Promise.all([
@@ -162,7 +183,7 @@ export async function POST(request: Request) {
     action: "employee_invited",
     newRole: parsed.data.role,
     newStatus: "invited",
-    details: `${auth.context.profile.fullName} invited ${parsed.data.email} as ${parsed.data.role}`,
+    details: `${auth.context.profile.fullName} invited ${parsed.data.email} as ${parsed.data.role} (emailSent=${emailSent}, method=${deliveryMethod})`,
   });
 
   return NextResponse.json({
@@ -170,6 +191,7 @@ export async function POST(request: Request) {
     invitation,
     acceptUrl: `${origin}${acceptPath}`,
     emailSent,
+    deliveryMethod,
     emailWarning,
   });
 }
@@ -249,6 +271,7 @@ export async function PATCH(request: Request) {
 
   let emailSent = true;
   let emailWarning: string | undefined;
+  let deliveryMethod: "invite" | "recovery" | "none" = "invite";
   const { error: emailErr } = await admin.auth.admin.inviteUserByEmail(
     invite.email,
     {
@@ -261,8 +284,27 @@ export async function PATCH(request: Request) {
     },
   );
   if (emailErr) {
-    emailSent = false;
-    emailWarning = emailErr.message;
+    const alreadyExists = /already\s+(been\s+)?registered|already\s+exists/i.test(
+      emailErr.message,
+    );
+    if (alreadyExists) {
+      const { error: recoveryErr } = await admin.auth.resetPasswordForEmail(
+        invite.email,
+        { redirectTo: acceptUrl },
+      );
+      if (recoveryErr) {
+        emailSent = false;
+        deliveryMethod = "none";
+        emailWarning = `Auth user already exists, and fallback email failed: ${recoveryErr.message}`;
+      } else {
+        emailSent = true;
+        deliveryMethod = "recovery";
+      }
+    } else {
+      emailSent = false;
+      deliveryMethod = "none";
+      emailWarning = emailErr.message;
+    }
   }
 
   await logRoleChangeAudit({
@@ -271,7 +313,7 @@ export async function PATCH(request: Request) {
     targetEmail: invite.email,
     action: "invitation_resent",
     newRole: invite.role,
-    details: `${auth.context.profile.fullName} resent invitation to ${invite.email}`,
+    details: `${auth.context.profile.fullName} resent invitation to ${invite.email} (emailSent=${emailSent}, method=${deliveryMethod})`,
   });
 
   return NextResponse.json({
@@ -279,6 +321,7 @@ export async function PATCH(request: Request) {
     status: "pending",
     acceptUrl,
     emailSent,
+    deliveryMethod,
     emailWarning,
   });
 }

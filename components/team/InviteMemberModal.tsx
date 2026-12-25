@@ -26,6 +26,7 @@ export function InviteMemberModal({
   const [role, setRole] = useState<InvitableRole>("employee");
   const [submitting, setSubmitting] = useState(false);
   const [createdInviteUrl, setCreatedInviteUrl] = useState<string | null>(null);
+  const [emailWarning, setEmailWarning] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const { activeAdmins, maxAdmins, adminSlotsFull } = useMemo(() => {
@@ -43,6 +44,7 @@ export function InviteMemberModal({
 
   const handleClose = () => {
     setCreatedInviteUrl(null);
+    setEmailWarning(null);
     setCopied(false);
     setRole("employee");
     onClose();
@@ -63,6 +65,7 @@ export function InviteMemberModal({
       if (res.ok) {
         setFullName("");
         setEmail("");
+        setEmailWarning(res.emailSent === false ? res.emailWarning ?? "Email delivery failed." : null);
         if (res.inviteUrl) {
           setCreatedInviteUrl(res.inviteUrl);
         } else {
@@ -84,15 +87,28 @@ export function InviteMemberModal({
     >
       {createdInviteUrl ? (
         <div className="space-y-4">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 space-y-1">
-            <div className="font-semibold flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              Invitation Created
+          {emailWarning ? (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1">
+              <div className="font-semibold flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 text-amber-600" />
+                Invitation Created — Email Delivery Failed
+              </div>
+              <p className="text-amber-800/90">{emailWarning}</p>
+              <p className="text-amber-800/90">
+                Copy and share the active link below directly:
+              </p>
             </div>
-            <p className="text-emerald-800/90">
-              An email invitation was dispatched via Resend. You can also copy this single-use activation link:
-            </p>
-          </div>
+          ) : (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 space-y-1">
+              <div className="font-semibold flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                Invitation Created & Email Sent
+              </div>
+              <p className="text-emerald-800/90">
+                An email invitation was dispatched via Resend. You can also copy this single-use activation link:
+              </p>
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <Input readOnly value={createdInviteUrl} className="font-mono text-xs" />
             <Button
