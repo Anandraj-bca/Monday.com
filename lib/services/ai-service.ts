@@ -68,9 +68,13 @@ function buildContextSnapshot(
   );
 }
 
+function normalizeKey(value: string | undefined): string {
+  return (value ?? "").replace(/\\n/g, "").trim();
+}
+
 async function callGemini(systemPrompt: string, userPrompt: string): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY!.trim();
-  const model = process.env.AI_MODEL?.trim() || "gemini-2.5-flash";
+  const apiKey = normalizeKey(process.env.GEMINI_API_KEY);
+  const model = normalizeKey(process.env.AI_MODEL) || "gemini-3.5-flash-lite";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   const res = await fetch(url, {
@@ -97,8 +101,8 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<str
 }
 
 async function callOpenAi(systemPrompt: string, userPrompt: string): Promise<string> {
-  const apiKey = process.env.OPENAI_API_KEY!.trim();
-  const model = process.env.AI_MODEL?.trim() || "gpt-4o-mini";
+  const apiKey = normalizeKey(process.env.OPENAI_API_KEY);
+  const model = normalizeKey(process.env.AI_MODEL) || "gpt-4o-mini";
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -128,8 +132,8 @@ async function callOpenAi(systemPrompt: string, userPrompt: string): Promise<str
 }
 
 async function callAnthropic(systemPrompt: string, userPrompt: string): Promise<string> {
-  const apiKey = process.env.ANTHROPIC_API_KEY!.trim();
-  const model = process.env.AI_MODEL?.trim() || "claude-3-5-sonnet-latest";
+  const apiKey = normalizeKey(process.env.ANTHROPIC_API_KEY);
+  const model = normalizeKey(process.env.AI_MODEL) || "claude-3-5-sonnet-latest";
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",

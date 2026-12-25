@@ -23,12 +23,16 @@ export interface AiConfigurationStatus {
   }>;
 }
 
-export function getAiConfigurationStatus(): AiConfigurationStatus {
-  const geminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
-  const openaiConfigured = Boolean(process.env.OPENAI_API_KEY?.trim());
-  const anthropicConfigured = Boolean(process.env.ANTHROPIC_API_KEY?.trim());
+function cleanEnvValue(value: string | undefined): string {
+  return (value ?? "").replace(/\\n/g, "").trim();
+}
 
-  const requested = process.env.AI_PROVIDER?.trim().toLowerCase() as
+export function getAiConfigurationStatus(): AiConfigurationStatus {
+  const geminiConfigured = Boolean(cleanEnvValue(process.env.GEMINI_API_KEY));
+  const openaiConfigured = Boolean(cleanEnvValue(process.env.OPENAI_API_KEY));
+  const anthropicConfigured = Boolean(cleanEnvValue(process.env.ANTHROPIC_API_KEY));
+
+  const requested = cleanEnvValue(process.env.AI_PROVIDER).toLowerCase() as
     | AiProviderId
     | undefined;
 
