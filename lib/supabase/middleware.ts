@@ -2,7 +2,12 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "./config";
 
-const PUBLIC_PATHS = new Set(["/login", "/api/health", "/api/auth/callback"]);
+const PUBLIC_PATHS = new Set([
+  "/login",
+  "/api/health",
+  "/api/auth/callback",
+  "/api/auth/bootstrap",
+]);
 
 export async function updateSession(request: NextRequest) {
   if (!isSupabaseConfigured()) {
